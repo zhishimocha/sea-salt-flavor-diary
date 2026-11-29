@@ -5,7 +5,7 @@
   "optional": ["regex"],
   "js": "index.js",
   "css": "style.css",
-  "author": "姜满 & Codex",
+  "author": "Local",
   "version": "1.0.0",
   "homePage": "https://github.com/zhishimocha/sea-salt-flavor-diary",
   "auto_update": true,
