@@ -31,7 +31,7 @@ import {
 } from './core.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.0';
+const VERSION = '1.0.1';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const FLOAT_ID = 'ssfd-floating-button';
@@ -98,7 +98,7 @@ function regexSource(type) {
     try {
         return getScriptsByType(type) || [];
     } catch (error) {
-        console.warn('[海盐风味档案] 无法读取正则来源。', type, error);
+        console.warn('[海盐预设档案] 无法读取正则来源。', type, error);
         return [];
     }
 }
@@ -246,15 +246,15 @@ async function applySnapshot(snapshot, { flavorId = null, toast = true } = {}) {
         lastObservedFingerprint = snapshotFingerprint(captureSnapshot());
         persist();
         renderPanel();
-        if (toast) toastr.success('风味已经换好啦。', '海盐 · 风味档案');
+        if (toast) toastr.success('风味已经换好啦。', '海盐预设档案');
     } catch (error) {
-        console.error('[海盐风味档案] 应用失败。', error);
+        console.error('[海盐预设档案] 应用失败。', error);
         try {
             await selectPreset(before);
             await applyPromptReferences(before.prompts);
             applyRegexReferences(before.regex);
         } catch (rollbackError) {
-            console.error('[海盐风味档案] 回滚失败。', rollbackError);
+            console.error('[海盐预设档案] 回滚失败。', rollbackError);
         }
         toastr.error(error?.message || String(error), '风味应用失败');
         throw error;
@@ -275,7 +275,7 @@ async function restoreDraft() {
     const state = characterState();
     if (!state?.draft?.snapshot) return;
     await applySnapshot(state.draft.snapshot, { flavorId: state.draft.baseFlavorId, toast: false });
-    toastr.success('小草稿已经恢复。', '海盐 · 风味档案');
+    toastr.success('小草稿已经恢复。', '海盐预设档案');
 }
 
 async function applyDefaultForCurrentCharacter() {
@@ -366,8 +366,8 @@ function panelMarkup() {
         <main class="ssfd-main">
             <section class="ssfd-title-card">
                 <div class="ssfd-bow">୨୧</div>
-                <h2>海盐 · 风味档案</h2>
-                <p>Sea Salt Flavor Diary</p>
+                <h2>海盐预设档案</h2>
+                <p>Sea Salt Preset Archive</p>
                 <span>♥ 海盐奶糖 · 蓝调版 ♥</span>
             </section>
             <section class="ssfd-current-card">
@@ -488,7 +488,7 @@ async function saveCurrent() {
     lastObservedFingerprint = snapshotFingerprint(snapshot);
     persist();
     renderPanel();
-    toastr.success('已经收进风味收藏。', '海盐 · 风味档案');
+    toastr.success('已经收进风味收藏。', '海盐预设档案');
 }
 
 function downloadJson(data, name) {
@@ -549,7 +549,7 @@ function bindPanel(root) {
             renderPanel();
         }
     }));
-    root.querySelector('[data-export]')?.addEventListener('click', () => downloadJson(exportData(settings()), `海盐风味档案-${new Date().toISOString().slice(0, 10)}.json`));
+    root.querySelector('[data-export]')?.addEventListener('click', () => downloadJson(exportData(settings()), `海盐预设档案-${new Date().toISOString().slice(0, 10)}.json`));
     root.querySelector('[data-import]')?.addEventListener('click', () => root.querySelector('[data-import-file]')?.click());
     root.querySelector('[data-import-file]')?.addEventListener('change', async event => {
         const file = event.target.files?.[0];
@@ -568,20 +568,25 @@ function bindPanel(root) {
     });
 }
 
+function bindMenuEntry(entry) {
+    entry.onclick = openPanel;
+    entry.onkeydown = event => {
+        if (event.key === 'Enter' || event.key === ' ') openPanel();
+    };
+}
+
 function ensureMenuEntry() {
-    if (document.getElementById(MENU_ID)) return true;
+    const existing = document.getElementById(MENU_ID);
+    if (existing) {
+        bindMenuEntry(existing);
+        return true;
+    }
     const menu = document.getElementById('extensionsMenu');
     if (!menu) return false;
     const container = document.createElement('div');
     container.className = 'extension_container';
-    container.innerHTML = `<div id="${MENU_ID}" class="list-group-item flex-container flexGap5" tabindex="0" role="button"><i class="fa-solid fa-cookie-bite"></i><span>海盐 · 风味档案</span></div>`;
-    container.querySelector(`#${MENU_ID}`).addEventListener('click', () => {
-        document.getElementById('extensionsMenu')?.classList.remove('openDrawer');
-        openPanel();
-    });
-    container.querySelector(`#${MENU_ID}`).addEventListener('keydown', event => {
-        if (event.key === 'Enter' || event.key === ' ') openPanel();
-    });
+    container.innerHTML = `<div id="${MENU_ID}" class="list-group-item flex-container flexGap5" tabindex="0" role="button"><i class="fa-solid fa-cookie-bite"></i><span>海盐预设档案</span></div>`;
+    bindMenuEntry(container.querySelector(`#${MENU_ID}`));
     menu.append(container);
     const button = document.getElementById('extensionsMenuButton');
     if (button) button.style.display = 'flex';
@@ -594,7 +599,7 @@ function ensureFloatingButton() {
     const button = document.createElement('button');
     button.id = FLOAT_ID;
     button.type = 'button';
-    button.title = '海盐 · 风味档案';
+    button.title = '海盐预设档案';
     button.innerHTML = '<span>盐</span><i class="fa-solid fa-star"></i>';
     button.addEventListener('click', openPanel);
     document.body.append(button);
@@ -639,9 +644,9 @@ function observeTheme() {
 
 function init() {
     settings();
-    const menuTimer = setInterval(() => {
-        if (ensureMenuEntry()) clearInterval(menuTimer);
-    }, 500);
+    // SillyTavern can rebuild the wand menu after extensions load. Rechecking also
+    // reattaches the handlers when the visible entry is replaced by a fresh node.
+    setInterval(ensureMenuEntry, 1000);
     ensureMenuEntry();
     ensureFloatingButton();
     bindEvents();
@@ -649,7 +654,7 @@ function init() {
     currentCharacterKey = characterKey();
     if (currentCharacterKey) applyDefaultForCurrentCharacter().catch(console.error);
     startPolling();
-    console.info(`[海盐 · 风味档案] V${VERSION} 已加载。`);
+    console.info(`[海盐预设档案] V${VERSION} 已加载。`);
 }
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init, { once: true });
