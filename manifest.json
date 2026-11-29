@@ -1,0 +1,13 @@
+{
+  "display_name": "海盐 · 风味档案",
+  "loading_order": 55,
+  "requires": [],
+  "optional": ["regex"],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "姜满 & Codex",
+  "version": "1.0.0",
+  "homePage": "https://github.com/zhishimocha/sea-salt-flavor-diary",
+  "auto_update": true,
+  "minimum_client_version": "1.16.0"
+}
