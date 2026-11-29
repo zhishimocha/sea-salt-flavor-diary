@@ -31,10 +31,11 @@ import {
 } from './core.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const FLOAT_ID = 'ssfd-floating-button';
+const SETTINGS_ENTRY_ID = 'ssfd-settings-entry';
 const POLL_MS = 900;
 
 let currentCharacterKey = null;
@@ -593,6 +594,80 @@ function ensureMenuEntry() {
     return true;
 }
 
+function bindSettingsEntry(entry) {
+    const openButton = entry.querySelector('[data-ssfd-open]');
+    if (openButton) openButton.onclick = openPanel;
+
+    const themeSelect = entry.querySelector('[data-ssfd-theme]');
+    if (themeSelect) {
+        themeSelect.value = settings().theme;
+        themeSelect.onchange = () => {
+            settings().theme = themeSelect.value;
+            persist();
+            applyTheme();
+        };
+    }
+
+    const pinnedToggle = entry.querySelector('[data-ssfd-pinned]');
+    if (pinnedToggle) {
+        pinnedToggle.checked = settings().pinned;
+        pinnedToggle.onchange = () => {
+            settings().pinned = pinnedToggle.checked;
+            persist();
+            ensureFloatingButton();
+        };
+    }
+
+    const context = entry.querySelector('[data-ssfd-context]');
+    const character = currentCharacter();
+    if (context) {
+        context.textContent = character
+            ? `当前角色：${character.name} · ${currentPresetInfo().name}`
+            : '打开角色聊天后即可保存和切换预设搭配。';
+    }
+}
+
+function ensureSettingsEntry() {
+    const host = document.getElementById('extensions_settings2')
+        || document.getElementById('extensions_settings');
+    if (!host) return false;
+
+    let entry = document.getElementById(SETTINGS_ENTRY_ID);
+    if (!entry) {
+        entry = document.createElement('div');
+        entry.id = SETTINGS_ENTRY_ID;
+        entry.className = 'extension_container';
+        entry.innerHTML = `<div class="inline-drawer">
+            <div class="inline-drawer-toggle inline-drawer-header">
+                <div><i class="fa-solid fa-box-archive"></i> 海盐预设档案</div>
+                <div class="fa-solid fa-circle-chevron-down inline-drawer-icon down"></div>
+            </div>
+            <div class="inline-drawer-content">
+                <div class="ssfd-extension-quick">
+                    <p data-ssfd-context></p>
+                    <button type="button" class="menu_button menu_button_icon" data-ssfd-open>
+                        <i class="fa-solid fa-folder-open"></i><span>打开预设档案</span>
+                    </button>
+                    <label class="ssfd-extension-field"><span>显示主题</span><select data-ssfd-theme>
+                        <option value="auto">跟随酒馆</option>
+                        <option value="day">海盐日间</option>
+                        <option value="night">复古墨绿</option>
+                    </select></label>
+                    <label class="checkbox_label"><input type="checkbox" data-ssfd-pinned><span>固定右下角“盐”入口</span></label>
+                </div>
+            </div>
+        </div>`;
+        host.append(entry);
+    }
+    bindSettingsEntry(entry);
+    return true;
+}
+
+function ensureExtensionSurfaces() {
+    ensureMenuEntry();
+    ensureSettingsEntry();
+}
+
 function ensureFloatingButton() {
     document.getElementById(FLOAT_ID)?.remove();
     if (!settings().pinned) return;
@@ -644,10 +719,10 @@ function observeTheme() {
 
 function init() {
     settings();
-    // SillyTavern can rebuild the wand menu after extensions load. Rechecking also
-    // reattaches the handlers when the visible entry is replaced by a fresh node.
-    setInterval(ensureMenuEntry, 1000);
-    ensureMenuEntry();
+    // SillyTavern can rebuild extension surfaces after plugins load. Rechecking also
+    // reattaches the handlers when a visible entry is replaced by a fresh node.
+    setInterval(ensureExtensionSurfaces, 1000);
+    ensureExtensionSurfaces();
     ensureFloatingButton();
     bindEvents();
     observeTheme();
