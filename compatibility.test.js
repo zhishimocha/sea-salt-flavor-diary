@@ -1,0 +1,44 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+const root = path.resolve(here, '..');
+const reference = path.resolve(root, '..', 'reference-src');
+
+test('manifest is installable by SillyTavern 1.16', () => {
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.json'), 'utf8'));
+    assert.equal(manifest.js, 'index.js');
+    assert.equal(manifest.css, 'style.css');
+    assert.equal(manifest.minimum_client_version, '1.16.0');
+    assert.equal(manifest.version, '1.0.0');
+});
+
+test('all expected 1.16 integration points exist in pinned source', { skip: !fs.existsSync(reference) }, () => {
+    const script = fs.readFileSync(path.join(reference, 'st-1.16-script.js'), 'utf8');
+    const extensions = fs.readFileSync(path.join(reference, 'st-1.16-extensions.js'), 'utf8');
+    const presets = fs.readFileSync(path.join(reference, 'st-1.16-preset-manager.js'), 'utf8');
+    const openai = fs.readFileSync(path.join(reference, 'st-1.16-openai.js'), 'utf8');
+    const regex = fs.readFileSync(path.join(reference, 'st-1.16-regex-engine.js'), 'utf8');
+
+    for (const symbol of ['characters', 'eventSource', 'event_types', 'main_api', 'saveSettingsDebounced', 'this_chid']) {
+        assert.match(script, new RegExp(`\\b${symbol}\\b`), `missing ${symbol}`);
+    }
+    assert.match(extensions, /export const extension_settings/);
+    assert.match(presets, /export function getPresetManager/);
+    assert.match(openai, /oai_settings/);
+    assert.match(openai, /export let promptManager/);
+    for (const symbol of ['getScriptsByType', 'isPresetScriptsAllowed', 'isScopedScriptsAllowed', 'SCRIPT_TYPES']) {
+        assert.match(regex, new RegExp(`export (?:function|const) ${symbol}`), `missing ${symbol}`);
+    }
+});
+
+test('entry file never calls preset or character persistence writers', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    assert.doesNotMatch(source, /writePresetExtensionField/);
+    assert.doesNotMatch(source, /writeExtensionField/);
+    assert.doesNotMatch(source, /savePreset\s*\(/);
+    assert.doesNotMatch(source, /deleteCharacter/);
+});
