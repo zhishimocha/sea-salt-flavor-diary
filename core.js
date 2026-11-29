@@ -118,7 +118,7 @@ export function exportData(settings) {
 
 export function importData(payload) {
     if (!payload || payload.format !== 'sea-salt-flavor-diary' || !payload.data) {
-        throw new Error('这不是「海盐 · 风味档案」导出文件。');
+        throw new Error('这不是「海盐预设档案」导出文件。');
     }
     return normalizeSettings(clone(payload.data));
 }
