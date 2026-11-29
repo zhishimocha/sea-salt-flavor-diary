@@ -354,6 +354,13 @@
     transform: rotate(-3deg);
 }
 #ssfd-floating-button i { position: absolute; right: -3px; top: -5px; color: #ffe9a8; font-size: 12px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.2)); }
+#ssfd-settings-entry .inline-drawer-header > div:first-child { display: flex; align-items: center; gap: 8px; }
+#ssfd-settings-entry .ssfd-extension-quick { display: grid; gap: 10px; padding: 10px 4px 12px; }
+#ssfd-settings-entry .ssfd-extension-quick p { margin: 0; opacity: .78; font-size: .9em; }
+#ssfd-settings-entry [data-ssfd-open] { width: 100%; justify-content: center; }
+#ssfd-settings-entry .ssfd-extension-field { display: grid; grid-template-columns: auto minmax(120px, 1fr); align-items: center; gap: 10px; }
+#ssfd-settings-entry .ssfd-extension-field select { width: 100%; }
+
 
 @media (max-width: 520px) {
     #ssfd-root { padding: 0; place-items: end center; }
