@@ -51,8 +51,8 @@ test('fingerprint ignores timestamps', () => {
 test('settings migration preserves data and fills safe defaults', () => {
     const value = normalizeSettings({ characters: { one: { flavors: [] } }, theme: 'unknown' });
     assert.equal(value.schemaVersion, 1);
-    assert.equal(value.theme, 'auto');
-    assert.equal(value.pinned, true);
+    assert.equal(value.theme, 'day');
+    assert.equal(value.autoReloadAfterUpdate, true);
     assert.ok(value.characters.one);
 });
 
