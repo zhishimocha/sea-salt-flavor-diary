@@ -823,6 +823,7 @@ body > #ssfd-root {
             transparent 48px
         ),
         repeating-conic-gradient(
+            from 45deg,
             #173f32 0% 25%,
             #0b3028 0% 50%
         ) !important;

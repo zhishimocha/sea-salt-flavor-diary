@@ -39,7 +39,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.3';
+const VERSION = '1.0.4';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const SETTINGS_ENTRY_ID = 'ssfd-settings-entry';
