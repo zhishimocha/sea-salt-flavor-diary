@@ -2,6 +2,8 @@ import {
     characters,
     eventSource,
     event_types,
+    getRequestHeaders,
+    isGenerating,
     main_api,
     saveSettingsDebounced,
     this_chid,
@@ -29,21 +31,35 @@ import {
     snapshotItems,
     upsertFlavor,
 } from './core.js';
+import {
+    UPDATE_CACHE_MS,
+    installedVersionChanged,
+    parseVersionResponse,
+    readFreshCache,
+} from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
-const FLOAT_ID = 'ssfd-floating-button';
 const SETTINGS_ENTRY_ID = 'ssfd-settings-entry';
+const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
+const UPDATE_CACHE_KEY = 'ssfd-update-cache';
+const UPDATE_RELOAD_GUARD_KEY = 'ssfd-update-reload-version';
 const POLL_MS = 900;
 
 let currentCharacterKey = null;
 let applying = false;
 let pollTimer = null;
 let draftSaveTimer = null;
-let themeObserver = null;
 let lastObservedFingerprint = '';
+let updateWatchPromise = null;
+const updateState = {
+    available: null,
+    checking: false,
+    updating: false,
+    updated: false,
+};
 
 function settings() {
     extension_settings[EXTENSION_KEY] = normalizeSettings(extension_settings[EXTENSION_KEY]);
@@ -305,12 +321,7 @@ function formatTime(value) {
 }
 
 function currentTheme() {
-    if (settings().theme !== 'auto') return settings().theme;
-    const raw = getComputedStyle(document.documentElement).getPropertyValue('--SmartThemeBlurTintColor')
-        || getComputedStyle(document.body).backgroundColor;
-    const numbers = raw.match(/[\d.]+/g)?.slice(0, 3).map(Number) || [255, 255, 255];
-    const luminance = (numbers[0] * 0.2126 + numbers[1] * 0.7152 + numbers[2] * 0.0722) / 255;
-    return luminance < 0.48 ? 'night' : 'day';
+    return settings().theme;
 }
 
 function applyTheme() {
@@ -333,9 +344,14 @@ function savedCards(state) {
     }).join('');
 }
 
+let ssfdBatchMode = false;
+let ssfdSelected = new Set();
+let ssfdBatchOwner = null;
+
 function managementRows(state) {
     if (!state.flavors.length) return '<p class="ssfd-muted">还没有已保存风味。</p>';
     return state.flavors.map(flavor => `<div class="ssfd-manage-row" data-manage-id="${escapeHtml(flavor.id)}">
+        ${ssfdBatchMode ? '<input class="ssfd-batch-check" type="checkbox" aria-label="选择风味">' : ''}
         <div><strong>${escapeHtml(flavor.name)}</strong><small>${escapeHtml(flavor.snapshot?.presetName || '当前预设')}</small></div>
         <div class="ssfd-row-actions">
             <button type="button" data-action="default" title="设为默认">${flavor.id === state.defaultFlavorId ? '★' : '☆'}</button>
@@ -346,10 +362,10 @@ function managementRows(state) {
 }
 
 function panelMarkup() {
-    const state = characterState(false);
+    const state = characterState();
     const character = currentCharacter();
     if (!state || !character) {
-        return `<div class="ssfd-window"><header class="ssfd-topbar"><span>🧩 SillyTavern · 插件</span><button data-close type="button">×</button></header><div class="ssfd-no-character">打开一个角色聊天后，就可以整理它的风味啦。</div></div>`;
+        return `<div class="ssfd-window"><header class="ssfd-topbar"><span>🧩 SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span><button data-close type="button">×</button></header><div class="ssfd-no-character">打开一个角色聊天后，就可以整理它的风味啦。</div></div>`;
     }
     const flavor = activeFlavor(state);
     const defaultFlavor = findFlavor(state, state.defaultFlavorId);
@@ -357,9 +373,9 @@ function panelMarkup() {
     const draft = state.draft;
     return `<div class="ssfd-window">
         <header class="ssfd-topbar">
-            <span><i class="fa-solid fa-puzzle-piece"></i> SillyTavern · 插件</span>
+            <span><i class="fa-solid fa-puzzle-piece"></i> SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span>
             <div>
-                <button data-pin class="${settings().pinned ? 'is-on' : ''}" title="固定入口" type="button"><i class="fa-solid fa-thumbtack"></i></button>
+                
                 <button data-settings title="管理" type="button"><i class="fa-solid fa-gear"></i></button>
                 <button data-close title="关闭" type="button"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -389,11 +405,18 @@ function panelMarkup() {
         <aside class="ssfd-settings-sheet" hidden>
             <header><button data-back type="button"><i class="fa-solid fa-chevron-left"></i></button><h3>风味管理</h3></header>
             <section><label>显示主题</label><div class="ssfd-theme-group">
-                <button data-theme="auto" class="${settings().theme === 'auto' ? 'is-active' : ''}" type="button">跟随酒馆</button>
+                
                 <button data-theme="day" class="${settings().theme === 'day' ? 'is-active' : ''}" type="button">海盐日间</button>
                 <button data-theme="night" class="${settings().theme === 'night' ? 'is-active' : ''}" type="button">复古墨绿</button>
-            </div></section>
-            <section><label>已保存风味</label><div class="ssfd-manage-list">${managementRows(state)}</div></section>
+            </div><label class="ssfd-auto-reload"><input data-auto-reload type="checkbox" ${settings().autoReloadAfterUpdate ? 'checked' : ''}> 更新成功后自动刷新页面</label></section>
+            <section>
+        <div class="ssfd-manage-heading">
+            <label>已保存风味</label>
+            <button data-batch-toggle type="button">${ssfdBatchMode ? '取消' : '批量删除'}</button>
+        </div>
+        ${ssfdBatchMode ? '<div class="ssfd-batch-toolbar"><label><input data-batch-all type="checkbox"> 全选</label><span data-batch-count></span><button data-batch-delete type="button">删除所选</button></div>' : ''}
+        <div class="ssfd-manage-list">${managementRows(state)}</div>
+    </section>
             <section class="ssfd-data-actions"><label>数据</label><button data-export type="button">导出备份</button><button data-import type="button">导入备份</button><input data-import-file type="file" accept="application/json" hidden></section>
             <footer>V${VERSION} · SillyTavern 1.16+</footer>
         </aside>
@@ -403,6 +426,16 @@ function panelMarkup() {
 }
 
 function openPanel() {
+    try {
+        openPanelInternal();
+    } catch (error) {
+        document.getElementById(ROOT_ID)?.remove();
+        console.error('[海盐] 面板打开失败', error);
+        alert('海盐面板错误：' + error.message);
+    }
+}
+
+function openPanelInternal() {
     let root = document.getElementById(ROOT_ID);
     if (!root) {
         root = document.createElement('div');
@@ -424,7 +457,7 @@ function closePanel() {
 
 function renderPanel() {
     const root = document.getElementById(ROOT_ID);
-    if (!root) return;
+    if (!root || root.querySelector('.ssfd-modal:not([hidden])')) return;
     const sheetOpen = !root.querySelector('.ssfd-settings-sheet')?.hidden;
     root.innerHTML = panelMarkup();
     bindPanel(root);
@@ -503,13 +536,90 @@ function downloadJson(data, name) {
 }
 
 function bindPanel(root) {
-    root.querySelector('[data-close]')?.addEventListener('click', closePanel);
-    root.querySelector('[data-pin]')?.addEventListener('click', () => {
-        settings().pinned = !settings().pinned;
-        persist();
-        ensureFloatingButton();
+    if (ssfdBatchOwner !== characterKey()) {
+        ssfdSelected.clear();
+        ssfdBatchOwner = characterKey();
+    }
+
+    function updateBatch() {
+        const checks = [...root.querySelectorAll('.ssfd-batch-check')];
+        checks.forEach(check => {
+            check.checked = ssfdSelected.has(
+                check.closest('.ssfd-manage-row').dataset.manageId
+            );
+        });
+
+        const count = root.querySelector('[data-batch-count]');
+        if (count) count.textContent = '已选 ' + ssfdSelected.size + ' 套';
+
+        const all = root.querySelector('[data-batch-all]');
+        if (all) all.checked = checks.length > 0 &&
+            checks.every(check => check.checked);
+
+        const del = root.querySelector('[data-batch-delete]');
+        if (del) del.disabled = ssfdSelected.size === 0;
+    }
+
+    root.querySelector('[data-batch-toggle]')?.addEventListener('click', () => {
+        ssfdBatchMode = !ssfdBatchMode;
+        ssfdSelected.clear();
         renderPanel();
     });
+
+    root.querySelectorAll('.ssfd-batch-check').forEach(check => {
+        check.addEventListener('change', () => {
+            const id = check.closest('.ssfd-manage-row').dataset.manageId;
+            if (check.checked) ssfdSelected.add(id);
+            else ssfdSelected.delete(id);
+            updateBatch();
+        });
+    });
+
+    root.querySelector('[data-batch-all]')?.addEventListener('change', event => {
+        ssfdSelected.clear();
+        if (event.target.checked) {
+            root.querySelectorAll('.ssfd-manage-row').forEach(row => {
+                ssfdSelected.add(row.dataset.manageId);
+            });
+        }
+        updateBatch();
+    });
+
+    root.querySelector('[data-batch-delete]')?.addEventListener('click', async () => {
+        const state = characterState();
+        if (!state || !ssfdSelected.size) return;
+
+        const ids = new Set(ssfdSelected);
+        const owner = characterKey();
+        const extra = ids.has(state.defaultFlavorId)
+            ? '（包含默认搭配）' : '';
+
+        const result = await showModal({
+            title: '删除选中的 ' + ids.size + ' 套风味？' + extra,
+            placeholder: null,
+            actions: [{value:'delete',label:'确认删除'}]
+        });
+
+        if (!result || characterKey() !== owner) return;
+
+        state.flavors = state.flavors.filter(f => !ids.has(f.id));
+
+        if (ids.has(state.defaultFlavorId)) state.defaultFlavorId = null;
+        if (ids.has(state.activeFlavorId)) state.activeFlavorId = null;
+
+        if (state.draft && ids.has(state.draft.baseFlavorId)) {
+            state.draft.baseFlavorId = null;
+        }
+
+        ssfdSelected.clear();
+        ssfdBatchMode = false;
+        persist();
+        renderPanel();
+    });
+
+    updateBatch();
+
+    root.querySelector('[data-close]')?.addEventListener('click', closePanel);
     root.querySelector('[data-settings]')?.addEventListener('click', () => { root.querySelector('.ssfd-settings-sheet').hidden = false; });
     root.querySelector('[data-back]')?.addEventListener('click', () => { root.querySelector('.ssfd-settings-sheet').hidden = true; });
     root.querySelector('[data-save]')?.addEventListener('click', saveCurrent);
@@ -520,6 +630,10 @@ function bindPanel(root) {
         persist();
         renderPanel();
     }));
+    root.querySelector('[data-auto-reload]')?.addEventListener('change', event => {
+        settings().autoReloadAfterUpdate = event.target.checked;
+        persist();
+    });
     root.querySelectorAll('.ssfd-manage-row').forEach(row => row.addEventListener('click', async event => {
         const action = event.target.closest('[data-action]')?.dataset.action;
         if (!action) return;
@@ -558,7 +672,6 @@ function bindPanel(root) {
         try {
             extension_settings[EXTENSION_KEY] = importData(JSON.parse(await file.text()));
             persist();
-            ensureFloatingButton();
             renderPanel();
             toastr.success('风味档案已经导入。');
         } catch (error) {
@@ -570,7 +683,11 @@ function bindPanel(root) {
 }
 
 function bindMenuEntry(entry) {
-    entry.onclick = openPanel;
+    entry.onclick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openPanel();
+    };
     entry.onkeydown = event => {
         if (event.key === 'Enter' || event.key === ' ') openPanel();
     };
@@ -608,13 +725,21 @@ function bindSettingsEntry(entry) {
         };
     }
 
-    const pinnedToggle = entry.querySelector('[data-ssfd-pinned]');
-    if (pinnedToggle) {
-        pinnedToggle.checked = settings().pinned;
-        pinnedToggle.onchange = () => {
-            settings().pinned = pinnedToggle.checked;
+    const autoReload = entry.querySelector('[data-ssfd-auto-reload]');
+    if (autoReload) {
+        autoReload.checked = settings().autoReloadAfterUpdate;
+        autoReload.onchange = () => {
+            settings().autoReloadAfterUpdate = autoReload.checked;
             persist();
-            ensureFloatingButton();
+        };
+    }
+
+    const updateButton = entry.querySelector('[data-ssfd-update]');
+    if (updateButton) {
+        updateButton.onclick = event => {
+            event.preventDefault();
+            event.stopPropagation();
+            performUpdate();
         };
     }
 
@@ -625,6 +750,7 @@ function bindSettingsEntry(entry) {
             ? `当前角色：${character.name} · ${currentPresetInfo().name}`
             : '打开角色聊天后即可保存和切换预设搭配。';
     }
+    renderUpdateIndicator(entry);
 }
 
 function ensureSettingsEntry() {
@@ -639,7 +765,7 @@ function ensureSettingsEntry() {
         entry.className = 'extension_container';
         entry.innerHTML = `<div class="inline-drawer">
             <div class="inline-drawer-toggle inline-drawer-header">
-                <div><i class="fa-solid fa-box-archive"></i> 海盐预设档案</div>
+                <div class="ssfd-extension-title"><span><i class="fa-solid fa-box-archive"></i> 海盐预设档案</span><span class="ssfd-version-meta"><small data-ssfd-version>V${VERSION}</small><button type="button" data-ssfd-update hidden></button></span></div>
                 <div class="fa-solid fa-circle-chevron-down inline-drawer-icon down"></div>
             </div>
             <div class="inline-drawer-content">
@@ -649,11 +775,11 @@ function ensureSettingsEntry() {
                         <i class="fa-solid fa-folder-open"></i><span>打开预设档案</span>
                     </button>
                     <label class="ssfd-extension-field"><span>显示主题</span><select data-ssfd-theme>
-                        <option value="auto">跟随酒馆</option>
+                        
                         <option value="day">海盐日间</option>
                         <option value="night">复古墨绿</option>
                     </select></label>
-                    <label class="checkbox_label"><input type="checkbox" data-ssfd-pinned><span>固定右下角“盐”入口</span></label>
+                    <label class="checkbox_label"><input type="checkbox" data-ssfd-auto-reload><span>更新后自动刷新</span></label>
                 </div>
             </div>
         </div>`;
@@ -663,22 +789,255 @@ function ensureSettingsEntry() {
     return true;
 }
 
-function ensureExtensionSurfaces() {
-    ensureMenuEntry();
-    ensureSettingsEntry();
+function renderUpdateIndicator(entry = document.getElementById(SETTINGS_ENTRY_ID)) {
+    if (!entry) return;
+    const version = entry.querySelector('[data-ssfd-version]');
+    const button = entry.querySelector('[data-ssfd-update]');
+    if (version) version.textContent = `V${VERSION}`;
+    if (!button) return;
+
+    button.disabled = updateState.updating;
+    if (updateState.updated) {
+        button.hidden = false;
+        button.className = 'ssfd-update-state is-updated';
+        button.textContent = '✓ 已更新';
+        button.title = '更新已完成';
+        return;
+    }
+    if (updateState.available === true) {
+        button.hidden = false;
+        button.className = 'ssfd-update-state is-available';
+        button.textContent = updateState.updating ? '正在更新…' : '↑ 有新版本';
+        button.title = '点击更新海盐预设档案';
+        return;
+    }
+    button.hidden = true;
+    button.className = 'ssfd-update-state';
+    button.textContent = '';
 }
 
-function ensureFloatingButton() {
-    document.getElementById(FLOAT_ID)?.remove();
-    if (!settings().pinned) return;
-    const button = document.createElement('button');
-    button.id = FLOAT_ID;
-    button.type = 'button';
-    button.title = '海盐预设档案';
-    button.innerHTML = '<span>盐</span><i class="fa-solid fa-star"></i>';
-    button.addEventListener('click', openPanel);
-    document.body.append(button);
+function updateCacheStorage() {
+    try {
+        return window.localStorage;
+    } catch {
+        return null;
+    }
 }
+
+async function postExtensionApi(endpoint) {
+    const response = await fetch(`/api/extensions/${endpoint}`, {
+        method: 'POST',
+        headers: getRequestHeaders(),
+        // SillyTavern 1.16 identifies local third-party extensions with a leading slash.
+        body: JSON.stringify({ extensionName: `/${EXTENSION_FOLDER}`, global: false }),
+    });
+    if (!response.ok) {
+        const detail = await response.text();
+        throw new Error(detail || response.statusText || `HTTP ${response.status}`);
+    }
+    return response.json();
+}
+
+async function checkForUpdates({ force = false } = {}) {
+    if (updateState.checking || updateState.updating) return;
+    const storage = updateCacheStorage();
+    if (!force) {
+        const cached = readFreshCache(storage?.getItem(UPDATE_CACHE_KEY), VERSION);
+        if (cached) {
+            updateState.available = cached.available;
+            renderUpdateIndicator();
+            return;
+        }
+    }
+
+    updateState.checking = true;
+    try {
+        const parsed = parseVersionResponse(await postExtensionApi('version'));
+        updateState.available = parsed.known ? parsed.available : null;
+        if (parsed.known) {
+            storage?.setItem(UPDATE_CACHE_KEY, JSON.stringify({
+                version: VERSION,
+                checkedAt: Date.now(),
+                available: parsed.available,
+            }));
+        }
+    } catch (error) {
+        updateState.available = null;
+        console.warn('[海盐预设档案] 更新检测失败。', error);
+    } finally {
+        updateState.checking = false;
+        renderUpdateIndicator();
+    }
+}
+
+async function installedManifestVersion() {
+    const url = new URL('./manifest.json', import.meta.url);
+    url.searchParams.set('ssfd_refresh', String(Date.now()));
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`读取本地插件清单失败：${response.status}`);
+    return String((await response.json()).version || '');
+}
+
+function wait(ms) {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function waitForInstalledVersionChange(timeout = 60_000, pollInterval = 1000) {
+    const deadline = Date.now() + timeout;
+    while (Date.now() < deadline) {
+        try {
+            const installed = await installedManifestVersion();
+            if (installedVersionChanged(VERSION, installed)) return installed;
+        } catch (error) {
+            console.debug('[海盐预设档案] 等待更新文件落盘。', error);
+        }
+        await wait(pollInterval);
+    }
+    return '';
+}
+
+function waitUntilGenerationEnds(callback) {
+    if (!isGenerating()) {
+        callback();
+        return;
+    }
+    let finished = false;
+    const finish = () => {
+        if (finished || isGenerating()) return;
+        finished = true;
+        clearInterval(poll);
+        eventSource.removeListener?.(event_types.GENERATION_ENDED, finish);
+        eventSource.removeListener?.(event_types.GENERATION_STOPPED, finish);
+        callback();
+    };
+    const poll = setInterval(finish, 500);
+    eventSource.on(event_types.GENERATION_ENDED, finish);
+    eventSource.on(event_types.GENERATION_STOPPED, finish);
+}
+
+function scheduleReloadAfterUpdate(installedVersion) {
+    if (!settings().autoReloadAfterUpdate) return;
+    try {
+        if (sessionStorage.getItem(UPDATE_RELOAD_GUARD_KEY) === installedVersion) return;
+        sessionStorage.setItem(UPDATE_RELOAD_GUARD_KEY, installedVersion);
+    } catch (error) {
+        console.debug('[海盐预设档案] 无法写入刷新保护标记。', error);
+    }
+    waitUntilGenerationEnds(() => setTimeout(() => location.reload(), 900));
+}
+
+function markUpdateComplete(installedVersion) {
+    if (updateState.updated) return;
+    updateState.available = false;
+    updateState.updating = false;
+    updateState.updated = true;
+    updateCacheStorage()?.removeItem(UPDATE_CACHE_KEY);
+    renderUpdateIndicator();
+    toastr.success(`已更新至 V${installedVersion}`, '海盐预设档案');
+    scheduleReloadAfterUpdate(installedVersion);
+    if (!settings().autoReloadAfterUpdate) {
+        setTimeout(() => {
+            updateState.updated = false;
+            renderUpdateIndicator();
+        }, 5000);
+    }
+}
+
+async function performUpdate() {
+    if (updateState.updating) return;
+    updateState.updating = true;
+    renderUpdateIndicator();
+    try {
+        const result = await postExtensionApi('update');
+        if (result.isUpToDate !== false) {
+            updateState.updating = false;
+            await checkForUpdates({ force: true });
+            return;
+        }
+        const installed = await waitForInstalledVersionChange();
+        if (!installed) throw new Error('更新已下载，但未检测到版本号变化，请手动刷新页面。');
+        markUpdateComplete(installed);
+    } catch (error) {
+        updateState.updating = false;
+        renderUpdateIndicator();
+        toastr.error(error?.message || String(error), '海盐预设档案更新失败');
+        console.error('[海盐预设档案] 更新失败。', error);
+    }
+}
+
+function watchForNativeUpdate() {
+    if (updateWatchPromise) return updateWatchPromise;
+    updateWatchPromise = waitForInstalledVersionChange(120_000, 2000)
+        .then(installed => {
+            if (installed) markUpdateComplete(installed);
+            return installed;
+        })
+        .finally(() => { updateWatchPromise = null; });
+    return updateWatchPromise;
+}
+
+function bindNativeUpdateWatcher() {
+    document.addEventListener('click', event => {
+        const control = event.target.closest?.('button, .menu_button, [role="button"]');
+        if (!control) return;
+        const label = `${control.textContent || ''} ${control.title || ''}`.trim();
+        const row = control.closest?.('.extension_block');
+        const rowName = String(row?.dataset?.name || '').replace(/^\//, '');
+        const thisPlugin = control.classList.contains('btn_update') && rowName === EXTENSION_FOLDER;
+        const bulkUpdate = /Update all|Update enabled|更新全部|更新已启用/i.test(label);
+        if (thisPlugin || bulkUpdate) watchForNativeUpdate();
+    }, true);
+}
+
+function ensurePresetEntry() {
+    const select = document.getElementById('settings_preset_openai');
+    if (!select || !select.parentElement) return;
+    if (document.getElementById('ssfd-preset-quick')) return;
+
+    const row = document.createElement('div');
+    row.id = 'ssfd-preset-quick';
+    row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:8px 0;';
+
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'menu_button';
+    save.textContent = '＋ 保存当前搭配';
+    save.onclick = async event => {
+        event.preventDefault();
+        event.stopPropagation();
+        if (!currentCharacter()) {
+            alert('请先打开角色聊天');
+            return;
+        }
+        try {
+            openPanelInternal();
+            await saveCurrent();
+        } catch (error) {
+            alert('保存失败：' + error.message);
+        }
+    };
+
+    const open = document.createElement('button');
+    open.type = 'button';
+    open.className = 'menu_button';
+    open.textContent = '☆ 海盐预设档案';
+    open.onclick = event => {
+        event.preventDefault();
+        event.stopPropagation();
+        openPanel();
+    };
+
+    row.append(save, open);
+    select.parentElement.insertAdjacentElement('afterend', row);
+}
+
+function ensureExtensionSurfaces() {
+    for (const fn of [ensureMenuEntry, ensureSettingsEntry, ensurePresetEntry]) {
+        try { fn(); }
+        catch (error) { console.warn('[海盐]', error); }
+    }
+}
+
 
 async function onContextMaybeChanged() {
     const nextKey = characterKey();
@@ -708,13 +1067,7 @@ function bindEvents() {
     eventSource.on(event_types.CHAT_CHANGED, () => setTimeout(onContextMaybeChanged, 80));
     eventSource.on(event_types.PRESET_CHANGED, () => setTimeout(scheduleDraftCapture, 120));
     eventSource.on(event_types.SETTINGS_UPDATED, scheduleDraftCapture);
-}
-
-function observeTheme() {
-    themeObserver?.disconnect();
-    themeObserver = new MutationObserver(applyTheme);
-    themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style'] });
-    if (document.body) themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class', 'style'] });
+    bindNativeUpdateWatcher();
 }
 
 function init() {
@@ -723,12 +1076,13 @@ function init() {
     // reattaches the handlers when a visible entry is replaced by a fresh node.
     setInterval(ensureExtensionSurfaces, 1000);
     ensureExtensionSurfaces();
-    ensureFloatingButton();
     bindEvents();
-    observeTheme();
     currentCharacterKey = characterKey();
     if (currentCharacterKey) applyDefaultForCurrentCharacter().catch(console.error);
     startPolling();
+    setTimeout(() => checkForUpdates(), 1500);
+    setInterval(() => checkForUpdates(), UPDATE_CACHE_MS);
+    watchForNativeUpdate();
     console.info(`[海盐预设档案] V${VERSION} 已加载。`);
 }
 

@@ -12,8 +12,8 @@ export function makeId(prefix = 'flavor') {
 export function normalizeSettings(raw = {}) {
     const value = raw && typeof raw === 'object' ? raw : {};
     value.schemaVersion = SCHEMA_VERSION;
-    value.theme = ['auto', 'day', 'night'].includes(value.theme) ? value.theme : 'auto';
-    value.pinned = value.pinned !== false;
+    value.theme = ['day', 'night'].includes(value.theme) ? value.theme : 'day';
+    value.autoReloadAfterUpdate = value.autoReloadAfterUpdate !== false;
     value.characters = value.characters && typeof value.characters === 'object' ? value.characters : {};
     return value;
 }
