@@ -16,7 +16,7 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.3');
+    assert.equal(manifest.version, '1.0.4');
 });
 
 test('all expected 1.16 integration points exist in pinned source', { skip: !fs.existsSync(reference) }, () => {
