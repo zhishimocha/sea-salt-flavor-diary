@@ -784,7 +784,10 @@ body > #ssfd-root {
         68px 68px,
         68px 68px,
         68px 68px !important;
-    background-position: 0 0, 0 0, 0 0 !important;
+    /* The argyle checks radiate from the tile origin. Offset the two gold
+       diagonals by half a tile so they cross through each diamond instead
+       of disappearing into its edges. */
+    background-position: 34px 0, 34px 0, 0 0 !important;
     border: 1px solid #a89060 !important;
     border-radius: 22px !important;
     box-shadow: 0 15px 45px #0008 !important;
