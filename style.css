@@ -806,21 +806,19 @@ body > #ssfd-root {
 #ssfd-root[data-theme="night"] .ssfd-window {
     background-color: #082a23 !important;
     background-image:
-        repeating-linear-gradient(
+        linear-gradient(
             45deg,
-            transparent 0px,
-            transparent 23px,
-            #bfa36b22 24px,
-            transparent 25px,
-            transparent 48px
+            transparent calc(50% - 0.7px),
+            #bfa36b2e calc(50% - 0.7px),
+            #bfa36b2e calc(50% + 0.7px),
+            transparent calc(50% + 0.7px)
         ),
-        repeating-linear-gradient(
+        linear-gradient(
             -45deg,
-            transparent 0px,
-            transparent 23px,
-            #bfa36b22 24px,
-            transparent 25px,
-            transparent 48px
+            transparent calc(50% - 0.7px),
+            #bfa36b2e calc(50% - 0.7px),
+            #bfa36b2e calc(50% + 0.7px),
+            transparent calc(50% + 0.7px)
         ),
         repeating-conic-gradient(
             from 45deg,
@@ -828,9 +826,10 @@ body > #ssfd-root {
             #0b3028 0% 50%
         ) !important;
     background-size:
-        auto,
-        auto,
+        68px 68px,
+        68px 68px,
         68px 68px !important;
+    background-position: 0 0, 0 0, 0 0 !important;
     border: 1px solid #a89060 !important;
     border-radius: 22px !important;
     box-shadow: 0 15px 45px #0008 !important;
