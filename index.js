@@ -2,7 +2,6 @@ import {
     characters,
     eventSource,
     event_types,
-    getRequestHeaders,
     isGenerating,
     main_api,
     saveSettingsDebounced,
@@ -32,19 +31,14 @@ import {
     upsertFlavor,
 } from './core.js';
 import {
-    UPDATE_CACHE_MS,
     installedVersionChanged,
-    parseVersionResponse,
-    readFreshCache,
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.5';
+const VERSION = '1.0.6';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
-const SETTINGS_ENTRY_ID = 'ssfd-settings-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
-const UPDATE_CACHE_KEY = 'ssfd-update-cache';
 const UPDATE_RELOAD_GUARD_KEY = 'ssfd-update-reload-version';
 const POLL_MS = 900;
 
@@ -54,12 +48,7 @@ let pollTimer = null;
 let draftSaveTimer = null;
 let lastObservedFingerprint = '';
 let updateWatchPromise = null;
-const updateState = {
-    available: null,
-    checking: false,
-    updating: false,
-    updated: false,
-};
+let completedUpdateVersion = '';
 
 function settings() {
     extension_settings[EXTENSION_KEY] = normalizeSettings(extension_settings[EXTENSION_KEY]);
@@ -711,163 +700,9 @@ function ensureMenuEntry() {
     return true;
 }
 
-function bindSettingsEntry(entry) {
-    const openButton = entry.querySelector('[data-ssfd-open]');
-    if (openButton) openButton.onclick = openPanel;
-
-    const themeSelect = entry.querySelector('[data-ssfd-theme]');
-    if (themeSelect) {
-        themeSelect.value = settings().theme;
-        themeSelect.onchange = () => {
-            settings().theme = themeSelect.value;
-            persist();
-            applyTheme();
-        };
-    }
-
-    const autoReload = entry.querySelector('[data-ssfd-auto-reload]');
-    if (autoReload) {
-        autoReload.checked = settings().autoReloadAfterUpdate;
-        autoReload.onchange = () => {
-            settings().autoReloadAfterUpdate = autoReload.checked;
-            persist();
-        };
-    }
-
-    const updateButton = entry.querySelector('[data-ssfd-update]');
-    if (updateButton) {
-        updateButton.onclick = event => {
-            event.preventDefault();
-            event.stopPropagation();
-            performUpdate();
-        };
-    }
-
-    const context = entry.querySelector('[data-ssfd-context]');
-    const character = currentCharacter();
-    if (context) {
-        context.textContent = character
-            ? `当前角色：${character.name} · ${currentPresetInfo().name}`
-            : '打开角色聊天后即可保存和切换预设搭配。';
-    }
-    renderUpdateIndicator(entry);
-}
-
-function ensureSettingsEntry() {
-    const host = document.getElementById('extensions_settings2')
-        || document.getElementById('extensions_settings');
-    if (!host) return false;
-
-    let entry = document.getElementById(SETTINGS_ENTRY_ID);
-    if (!entry) {
-        entry = document.createElement('div');
-        entry.id = SETTINGS_ENTRY_ID;
-        entry.className = 'extension_container';
-        entry.innerHTML = `<div class="inline-drawer">
-            <div class="inline-drawer-toggle inline-drawer-header">
-                <div class="ssfd-extension-title"><span><i class="fa-solid fa-box-archive"></i> 海盐预设档案</span><span class="ssfd-version-meta"><small data-ssfd-version>V${VERSION}</small><button type="button" data-ssfd-update hidden></button></span></div>
-                <div class="fa-solid fa-circle-chevron-down inline-drawer-icon down"></div>
-            </div>
-            <div class="inline-drawer-content">
-                <div class="ssfd-extension-quick">
-                    <p data-ssfd-context></p>
-                    <button type="button" class="menu_button menu_button_icon" data-ssfd-open>
-                        <i class="fa-solid fa-folder-open"></i><span>打开预设档案</span>
-                    </button>
-                    <label class="ssfd-extension-field"><span>显示主题</span><select data-ssfd-theme>
-                        
-                        <option value="day">海盐日间</option>
-                        <option value="night">复古墨绿</option>
-                    </select></label>
-                    <label class="checkbox_label"><input type="checkbox" data-ssfd-auto-reload><span>更新后自动刷新</span></label>
-                </div>
-            </div>
-        </div>`;
-        host.append(entry);
-    }
-    bindSettingsEntry(entry);
+function removeLegacySettingsEntry() {
+    document.getElementById('ssfd-settings-entry')?.remove();
     return true;
-}
-
-function renderUpdateIndicator(entry = document.getElementById(SETTINGS_ENTRY_ID)) {
-    if (!entry) return;
-    const version = entry.querySelector('[data-ssfd-version]');
-    const button = entry.querySelector('[data-ssfd-update]');
-    if (version) version.textContent = `V${VERSION}`;
-    if (!button) return;
-
-    button.disabled = updateState.updating;
-    if (updateState.updated) {
-        button.hidden = false;
-        button.className = 'ssfd-update-state is-updated';
-        button.textContent = '✓ 已更新';
-        button.title = '更新已完成';
-        return;
-    }
-    if (updateState.available === true) {
-        button.hidden = false;
-        button.className = 'ssfd-update-state is-available';
-        button.textContent = updateState.updating ? '正在更新…' : '↑ 有新版本';
-        button.title = '点击更新海盐预设档案';
-        return;
-    }
-    button.hidden = true;
-    button.className = 'ssfd-update-state';
-    button.textContent = '';
-}
-
-function updateCacheStorage() {
-    try {
-        return window.localStorage;
-    } catch {
-        return null;
-    }
-}
-
-async function postExtensionApi(endpoint) {
-    const response = await fetch(`/api/extensions/${endpoint}`, {
-        method: 'POST',
-        headers: getRequestHeaders(),
-        // SillyTavern 1.16 identifies local third-party extensions with a leading slash.
-        body: JSON.stringify({ extensionName: `/${EXTENSION_FOLDER}`, global: false }),
-    });
-    if (!response.ok) {
-        const detail = await response.text();
-        throw new Error(detail || response.statusText || `HTTP ${response.status}`);
-    }
-    return response.json();
-}
-
-async function checkForUpdates({ force = false } = {}) {
-    if (updateState.checking || updateState.updating) return;
-    const storage = updateCacheStorage();
-    if (!force) {
-        const cached = readFreshCache(storage?.getItem(UPDATE_CACHE_KEY), VERSION);
-        if (cached) {
-            updateState.available = cached.available;
-            renderUpdateIndicator();
-            return;
-        }
-    }
-
-    updateState.checking = true;
-    try {
-        const parsed = parseVersionResponse(await postExtensionApi('version'));
-        updateState.available = parsed.known ? parsed.available : null;
-        if (parsed.known) {
-            storage?.setItem(UPDATE_CACHE_KEY, JSON.stringify({
-                version: VERSION,
-                checkedAt: Date.now(),
-                available: parsed.available,
-            }));
-        }
-    } catch (error) {
-        updateState.available = null;
-        console.warn('[海盐预设档案] 更新检测失败。', error);
-    } finally {
-        updateState.checking = false;
-        renderUpdateIndicator();
-    }
 }
 
 async function installedManifestVersion() {
@@ -927,42 +762,10 @@ function scheduleReloadAfterUpdate(installedVersion) {
 }
 
 function markUpdateComplete(installedVersion) {
-    if (updateState.updated) return;
-    updateState.available = false;
-    updateState.updating = false;
-    updateState.updated = true;
-    updateCacheStorage()?.removeItem(UPDATE_CACHE_KEY);
-    renderUpdateIndicator();
+    if (!installedVersion || completedUpdateVersion === installedVersion) return;
+    completedUpdateVersion = installedVersion;
     toastr.success(`已更新至 V${installedVersion}`, '海盐预设档案');
     scheduleReloadAfterUpdate(installedVersion);
-    if (!settings().autoReloadAfterUpdate) {
-        setTimeout(() => {
-            updateState.updated = false;
-            renderUpdateIndicator();
-        }, 5000);
-    }
-}
-
-async function performUpdate() {
-    if (updateState.updating) return;
-    updateState.updating = true;
-    renderUpdateIndicator();
-    try {
-        const result = await postExtensionApi('update');
-        if (result.isUpToDate !== false) {
-            updateState.updating = false;
-            await checkForUpdates({ force: true });
-            return;
-        }
-        const installed = await waitForInstalledVersionChange();
-        if (!installed) throw new Error('更新已下载，但未检测到版本号变化，请手动刷新页面。');
-        markUpdateComplete(installed);
-    } catch (error) {
-        updateState.updating = false;
-        renderUpdateIndicator();
-        toastr.error(error?.message || String(error), '海盐预设档案更新失败');
-        console.error('[海盐预设档案] 更新失败。', error);
-    }
 }
 
 function watchForNativeUpdate() {
@@ -1032,7 +835,7 @@ function ensurePresetEntry() {
 }
 
 function ensureExtensionSurfaces() {
-    for (const fn of [ensureMenuEntry, ensureSettingsEntry, ensurePresetEntry]) {
+    for (const fn of [ensureMenuEntry, removeLegacySettingsEntry, ensurePresetEntry]) {
         try { fn(); }
         catch (error) { console.warn('[海盐]', error); }
     }
@@ -1080,9 +883,6 @@ function init() {
     currentCharacterKey = characterKey();
     if (currentCharacterKey) applyDefaultForCurrentCharacter().catch(console.error);
     startPolling();
-    setTimeout(() => checkForUpdates(), 1500);
-    setInterval(() => checkForUpdates(), UPDATE_CACHE_MS);
-    watchForNativeUpdate();
     console.info(`[海盐预设档案] V${VERSION} 已加载。`);
 }
 

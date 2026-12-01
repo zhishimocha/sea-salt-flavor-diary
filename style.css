@@ -333,53 +333,8 @@
 #ssfd-root .ssfd-modal-card > div { display: grid; gap: 7px; }
 #ssfd-root .ssfd-no-character { padding: 70px 30px 100px; text-align: center; color: var(--ssfd-muted); }
 
-#ssfd-settings-entry .inline-drawer-header { gap: 8px; }
-#ssfd-settings-entry .ssfd-extension-title {
-    flex: 1 1 auto;
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 6px;
-}
-#ssfd-settings-entry .ssfd-extension-title > span:first-child {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-#ssfd-settings-entry .ssfd-version-meta { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
-#ssfd-settings-entry [data-ssfd-version] { opacity: .72; font-size: 11px; font-weight: 650; }
-#ssfd-settings-entry .ssfd-update-state {
-    min-height: 0;
-    padding: 3px 7px;
-    border: 1px solid color-mix(in srgb, #78b7f1 70%, transparent);
-    border-radius: 999px;
-    color: #d9efff;
-    background: color-mix(in srgb, #2879b9 58%, transparent);
-    font: 700 11px/1.2 "PingFang SC", "Microsoft YaHei", sans-serif;
-    cursor: pointer;
-}
-#ssfd-settings-entry .ssfd-update-state.is-updated {
-    color: #e9fff2;
-    border-color: color-mix(in srgb, #68ad80 72%, transparent);
-    background: color-mix(in srgb, #2f7950 62%, transparent);
-}
-#ssfd-settings-entry .ssfd-update-state[hidden] { display: none !important; }
-#ssfd-settings-entry .ssfd-extension-quick { display: grid; gap: 10px; padding: 10px 4px 12px; }
-#ssfd-settings-entry .ssfd-extension-quick p { margin: 0; opacity: .78; font-size: .9em; }
-#ssfd-settings-entry [data-ssfd-open] { width: 100%; justify-content: center; }
-#ssfd-settings-entry .ssfd-extension-field { display: grid; grid-template-columns: auto minmax(120px, 1fr); align-items: center; gap: 10px; }
-#ssfd-settings-entry .ssfd-extension-field select { width: 100%; }
 #ssfd-root .ssfd-auto-reload { display: flex; align-items: center; gap: 7px; margin-top: 11px; font-size: 12px; }
 #ssfd-root .ssfd-auto-reload input { flex: 0 0 auto; }
-
-@media (max-width: 520px) {
-    #ssfd-settings-entry .inline-drawer-header { min-width: 0; }
-    #ssfd-settings-entry .ssfd-extension-title { gap: 4px; }
-    #ssfd-settings-entry .ssfd-version-meta { gap: 3px; }
-    #ssfd-settings-entry .ssfd-update-state { padding: 3px 5px; font-size: 10.5px; }
-}
 
 
 @media (max-width: 520px) {
