@@ -16,7 +16,8 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.5');
+    assert.equal(manifest.version, '1.0.6');
+    assert.equal(manifest.display_name, '海盐预设档案');
 });
 
 test('all expected 1.16 integration points exist in pinned source', { skip: !fs.existsSync(reference) }, () => {
@@ -38,13 +39,21 @@ test('all expected 1.16 integration points exist in pinned source', { skip: !fs.
     }
 });
 
-test('update support uses SillyTavern endpoints and guards automatic reloads', () => {
+test('native update watcher guards automatic reloads', () => {
     const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
-    assert.match(source, /\/api\/extensions\/\$\{endpoint\}/);
-    assert.match(source, /UPDATE_CACHE_MS/);
+    assert.match(source, /bindNativeUpdateWatcher/);
     assert.match(source, /waitUntilGenerationEnds/);
     assert.match(source, /UPDATE_RELOAD_GUARD_KEY/);
     assert.doesNotMatch(source, /api\.github\.com|raw\.githubusercontent\.com/);
+});
+
+test('extension settings drawer entry is removed while user-facing names stay unified', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    assert.doesNotMatch(source, /ensureSettingsEntry|bindSettingsEntry|ssfd-extension-title/);
+    assert.match(source, /removeLegacySettingsEntry/);
+    assert.match(source, /<h2>海盐预设档案<\/h2>/);
+    assert.match(source, /<span>海盐预设档案<\/span>/);
+    assert.match(source, /☆ 海盐预设档案/);
 });
 
 test('removed floating shortcut does not leave runtime code behind', () => {
