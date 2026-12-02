@@ -1,4 +1,4 @@
-    assert.equal(manifest.version, '1.0.12');
+import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,6 +28,8 @@ test('night argyle lines cross the middle of the diamonds', () => {
 test('preset filter and pointer sorting are present without changing apply semantics', () => {
     const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
     assert.match(source, /data-preset-filter/);
+    assert.match(source, /label: '全部预设'/);
+    assert.doesNotMatch(source, /全部预设（\$\{state\.flavors\.length\}）/);
     assert.doesNotMatch(source, /当前预设（/);
     assert.doesNotMatch(source, /我的风味收藏/);
     assert.doesNotMatch(source, /ssfd-current-card/);
@@ -38,6 +40,13 @@ test('preset filter and pointer sorting are present without changing apply seman
     assert.match(source, /setPointerCapture/);
     assert.match(source, /reorderVisibleFlavors/);
     assert.match(source, /applyFlavor\(card\.dataset\.flavorId\)/);
+});
+
+test('mobile spacing and save modal stay centered', () => {
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    assert.match(css, /\.ssfd-collection \+ \.ssfd-save\s*\{[^}]*margin-top:\s*14px !important;/s);
+    assert.match(css, /\.ssfd-modal:not\(\[hidden\]\)\s*\{[^}]*align-items:\s*center !important;[^}]*justify-content:\s*center !important;/s);
+    assert.match(css, /\.ssfd-modal-card input\s*\{[^}]*text-align:\s*center;/s);
 });
 
 test('all expected 1.16 integration points exist in pinned source', { skip: !fs.existsSync(reference) }, () => {
