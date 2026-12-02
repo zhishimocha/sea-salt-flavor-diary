@@ -22,14 +22,14 @@ test('native version response only becomes known for a real git installation', (
 
 test('update cache is version-scoped and expires', () => {
     const now = 10_000_000;
-    const cache = { version: '1.0.9', checkedAt: now - 1000, available: true };
-    assert.deepEqual(readFreshCache(cache, '1.0.9', now), cache);
+    const cache = { version: '1.0.10', checkedAt: now - 1000, available: true };
+    assert.deepEqual(readFreshCache(cache, '1.0.10', now), cache);
     assert.equal(readFreshCache(cache, '1.0.7', now), null);
-    assert.equal(readFreshCache({ ...cache, checkedAt: now - UPDATE_CACHE_MS }, '1.0.9', now), null);
+    assert.equal(readFreshCache({ ...cache, checkedAt: now - UPDATE_CACHE_MS }, '1.0.10', now), null);
 });
 
 test('reload is considered only after the installed manifest changes', () => {
-    assert.equal(installedVersionChanged('1.0.8', '1.0.9'), true);
+    assert.equal(installedVersionChanged('1.0.9', '1.0.10'), true);
     assert.equal(installedVersionChanged('1.0.7', '1.0.7'), false);
     assert.equal(installedVersionChanged('1.0.7', ''), false);
 });
