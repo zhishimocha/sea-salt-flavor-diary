@@ -20,7 +20,6 @@ import {
     clone,
     exportData,
     FILTER_ALL,
-    FILTER_CURRENT,
     FILTER_PRESET_PREFIX,
     filterFlavors,
     findFlavor,
@@ -41,7 +40,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.8';
+const VERSION = '1.0.9';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -326,20 +325,17 @@ function applyTheme() {
     if (root) root.dataset.theme = currentTheme();
 }
 
-function presetFilterMarkup(state, currentPresetName) {
+function presetFilterMarkup(state) {
     const counts = presetCounts(state.flavors);
     const validFilters = new Set([
         FILTER_ALL,
-        FILTER_CURRENT,
         ...[...counts.keys()].map(name => `${FILTER_PRESET_PREFIX}${name}`),
     ]);
     if (!validFilters.has(ssfdPresetFilter)) ssfdPresetFilter = FILTER_ALL;
 
     const options = [
         { value: FILTER_ALL, label: `全部预设（${state.flavors.length}）` },
-        { value: FILTER_CURRENT, label: `当前预设（${counts.get(currentPresetName) || 0}）` },
         ...[...counts.entries()]
-            .filter(([name]) => name !== currentPresetName)
             .map(([name, count]) => ({ value: `${FILTER_PRESET_PREFIX}${name}`, label: `${name}（${count}）` })),
     ];
     return `<div class="ssfd-preset-filter-wrap"><select class="ssfd-preset-filter" data-preset-filter aria-label="按预设筛选风味">
@@ -411,15 +407,14 @@ function panelMarkup() {
                 <span>♥ 海盐奶糖 · 蓝调版 ♥</span>
             </section>
             <section class="ssfd-current-card">
-                <div class="ssfd-label">⭐ 当前风味</div>
-                <h3>${escapeHtml(flavor?.name || '未保存的自由搭配')}</h3>
-                <p>🐾 ${escapeHtml(character.name)} · ${escapeHtml(preset.name)}</p>
-                <div class="ssfd-sleep-cat">ᓚᘏᗢ <span>zzz</span></div>
-                ${defaultFlavor ? `<small>默认搭配：${escapeHtml(defaultFlavor.name)}${flavor && flavor.id !== defaultFlavor.id ? ' · 本次临时使用' : ''}</small>` : '<small>还没有设置默认搭配</small>'}
+                <div class="ssfd-current-summary">
+                    <span class="ssfd-label">⭐ 当前风味</span>
+                    <h3>${escapeHtml(flavor?.name || '未保存的自由搭配')}</h3>
+                </div>
+                <p class="ssfd-current-meta">🐾 ${escapeHtml(preset.name)}<span> · </span>${defaultFlavor ? `默认：${escapeHtml(defaultFlavor.name)}${flavor && flavor.id !== defaultFlavor.id ? ' · 临时使用' : ''}` : '尚未设置默认搭配'}</p>
             </section>
             <section class="ssfd-collection">
-                <h4>🐾 我的风味收藏</h4>
-                ${presetFilterMarkup(state, preset.name)}
+                ${presetFilterMarkup(state)}
                 <div class="ssfd-chips" data-sort-list>${savedCards(state, preset.name)}</div>
             </section>
             ${draft ? `<button class="ssfd-draft" data-restore-draft type="button"><span>📝 未保存的小草稿</span><small>${formatTime(draft.savedAt)} · 点我恢复</small><i class="fa-solid fa-chevron-right"></i></button>` : ''}

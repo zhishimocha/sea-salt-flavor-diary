@@ -1073,3 +1073,68 @@ body > #ssfd-root {
 #ssfd-root .ssfd-chips.is-sorting .ssfd-flavor-chip:not(.is-sorting) {
     transition: transform 180ms ease-out;
 }
+
+/* V1.0.9 compact current summary and title-free collection */
+#ssfd-root .ssfd-current-card {
+    min-height: 0 !important;
+    padding: 10px 14px !important;
+}
+
+#ssfd-root .ssfd-current-card::after {
+    inset: 5px !important;
+    border-radius: 11px !important;
+}
+
+#ssfd-root .ssfd-current-summary {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    gap: 10px;
+}
+
+#ssfd-root .ssfd-current-card .ssfd-label {
+    position: static !important;
+    flex: 0 0 auto;
+    display: inline-flex !important;
+    align-items: center;
+    margin: 0 !important;
+    padding: 4px 9px !important;
+    transform: none !important;
+    box-shadow: none !important;
+    border-radius: 999px !important;
+    font-size: 11px !important;
+    line-height: 1.25;
+}
+
+#ssfd-root .ssfd-current-card h3 {
+    min-width: 0;
+    margin: 0 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 16px !important;
+    line-height: 1.35;
+}
+
+#ssfd-root .ssfd-current-card .ssfd-current-meta {
+    position: relative;
+    z-index: 2;
+    margin: 6px 2px 0 !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--ssfd-muted) !important;
+    font-size: 11px !important;
+    font-weight: 500 !important;
+    line-height: 1.4 !important;
+}
+
+#ssfd-root .ssfd-collection {
+    margin-top: 10px !important;
+}
+
+#ssfd-root .ssfd-preset-filter-wrap {
+    margin-bottom: 9px;
+}
