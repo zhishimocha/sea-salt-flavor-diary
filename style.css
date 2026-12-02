@@ -1113,3 +1113,26 @@ body > #ssfd-root {
     background: #194a38;
     border-color: #a89060;
 }
+
+
+/* V1.0.12: balanced list spacing and centered save modal */
+#ssfd-root .ssfd-collection + .ssfd-save {
+    margin-top: 14px !important;
+}
+
+#ssfd-root .ssfd-modal:not([hidden]) {
+    align-items: center !important;
+    justify-content: center !important;
+}
+
+#ssfd-root .ssfd-modal-card {
+    margin: auto;
+    text-align: center;
+}
+
+#ssfd-root .ssfd-modal-card input {
+    display: block;
+    margin-left: auto;
+    margin-right: auto;
+    text-align: center;
+}
