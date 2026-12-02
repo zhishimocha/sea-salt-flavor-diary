@@ -334,7 +334,7 @@ function presetFilterMarkup(state) {
     if (!validFilters.has(ssfdPresetFilter)) ssfdPresetFilter = FILTER_ALL;
 
     const options = [
-        { value: FILTER_ALL, label: `` },
+        { value: FILTER_ALL,  },
         ...[...counts.entries()]
             .map(([name, count]) => ({ value: `${FILTER_PRESET_PREFIX}${name}`, label: `${name}（${count}）` })),
     ];
