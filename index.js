@@ -19,13 +19,19 @@ import {
 import {
     clone,
     exportData,
+    FILTER_ALL,
+    FILTER_CURRENT,
+    FILTER_PRESET_PREFIX,
+    filterFlavors,
     findFlavor,
     importData,
     itemId,
     itemName,
     normalizeCharacterState,
     normalizeSettings,
+    presetCounts,
     reconcileItems,
+    reorderVisibleFlavors,
     snapshotFingerprint,
     snapshotItems,
     upsertFlavor,
@@ -35,7 +41,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.7';
+const VERSION = '1.0.8';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -49,6 +55,8 @@ let draftSaveTimer = null;
 let lastObservedFingerprint = '';
 let updateWatchPromise = null;
 let completedUpdateVersion = '';
+let ssfdPresetFilter = FILTER_ALL;
+let ssfdSuppressFlavorApplyUntil = 0;
 
 function settings() {
     extension_settings[EXTENSION_KEY] = normalizeSettings(extension_settings[EXTENSION_KEY]);
@@ -318,18 +326,44 @@ function applyTheme() {
     if (root) root.dataset.theme = currentTheme();
 }
 
-function savedCards(state) {
+function presetFilterMarkup(state, currentPresetName) {
+    const counts = presetCounts(state.flavors);
+    const validFilters = new Set([
+        FILTER_ALL,
+        FILTER_CURRENT,
+        ...[...counts.keys()].map(name => `${FILTER_PRESET_PREFIX}${name}`),
+    ]);
+    if (!validFilters.has(ssfdPresetFilter)) ssfdPresetFilter = FILTER_ALL;
+
+    const options = [
+        { value: FILTER_ALL, label: `全部预设（${state.flavors.length}）` },
+        { value: FILTER_CURRENT, label: `当前预设（${counts.get(currentPresetName) || 0}）` },
+        ...[...counts.entries()]
+            .filter(([name]) => name !== currentPresetName)
+            .map(([name, count]) => ({ value: `${FILTER_PRESET_PREFIX}${name}`, label: `${name}（${count}）` })),
+    ];
+    return `<div class="ssfd-preset-filter-wrap"><select class="ssfd-preset-filter" data-preset-filter aria-label="按预设筛选风味">
+        ${options.map(option => `<option value="${escapeHtml(option.value)}" ${option.value === ssfdPresetFilter ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}
+    </select></div>`;
+}
+
+function savedCards(state, currentPresetName) {
     if (!state.flavors.length) {
         return '<div class="ssfd-empty">先把现在这套搭配保存下来，它就会住进这里。</div>';
     }
-    return state.flavors.map(flavor => {
+    const visible = filterFlavors(state.flavors, ssfdPresetFilter, currentPresetName);
+    if (!visible.length) {
+        return '<div class="ssfd-empty">这个预设下还没有保存风味。</div>';
+    }
+    return visible.map(flavor => {
         const selected = flavor.id === state.activeFlavorId;
         const isDefault = flavor.id === state.defaultFlavorId;
-        return `<button class="ssfd-flavor-chip ${selected ? 'is-active' : ''}" data-flavor-id="${escapeHtml(flavor.id)}" type="button">
+        return `<div class="ssfd-flavor-chip ${selected ? 'is-active' : ''}" data-flavor-id="${escapeHtml(flavor.id)}" role="button" tabindex="0">
             <span class="ssfd-chip-icon">${isDefault ? '★' : '♡'}</span>
-            <span>${escapeHtml(flavor.name)}</span>
+            <span class="ssfd-chip-name">${escapeHtml(flavor.name)}</span>
             ${selected ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : ''}
-        </button>`;
+            <button class="ssfd-drag-handle" type="button" aria-label="拖动排序" title="拖动排序"><i class="fa-solid fa-grip-lines" aria-hidden="true"></i></button>
+        </div>`;
     }).join('');
 }
 
@@ -385,7 +419,8 @@ function panelMarkup() {
             </section>
             <section class="ssfd-collection">
                 <h4>🐾 我的风味收藏</h4>
-                <div class="ssfd-chips">${savedCards(state)}</div>
+                ${presetFilterMarkup(state, preset.name)}
+                <div class="ssfd-chips" data-sort-list>${savedCards(state, preset.name)}</div>
             </section>
             ${draft ? `<button class="ssfd-draft" data-restore-draft type="button"><span>📝 未保存的小草稿</span><small>${formatTime(draft.savedAt)} · 点我恢复</small><i class="fa-solid fa-chevron-right"></i></button>` : ''}
             <button class="ssfd-save" data-save type="button"><span>＋ 保存当前搭配</span><b>🐾</b></button>
@@ -425,6 +460,7 @@ function openPanel() {
 }
 
 function openPanelInternal() {
+    ssfdPresetFilter = FILTER_ALL;
     let root = document.getElementById(ROOT_ID);
     if (!root) {
         root = document.createElement('div');
@@ -524,6 +560,100 @@ function downloadJson(data, name) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+function animateSortMove(list, mutate) {
+    const before = new Map([...list.querySelectorAll('.ssfd-flavor-chip')].map(card => [card.dataset.flavorId, card.getBoundingClientRect()]));
+    mutate();
+    list.querySelectorAll('.ssfd-flavor-chip').forEach(card => {
+        const previous = before.get(card.dataset.flavorId);
+        if (!previous) return;
+        const next = card.getBoundingClientRect();
+        const x = previous.left - next.left;
+        const y = previous.top - next.top;
+        if (!x && !y) return;
+        card.animate?.([
+            { transform: `translate(${x}px, ${y}px)` },
+            { transform: 'translate(0, 0)' },
+        ], { duration: 180, easing: 'ease-out' });
+    });
+}
+
+function bindFlavorSorting(root) {
+    const list = root.querySelector('[data-sort-list]');
+    if (!list) return;
+    const main = root.querySelector('.ssfd-main');
+
+    list.querySelectorAll('.ssfd-drag-handle').forEach(handle => {
+        handle.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
+        });
+        handle.addEventListener('pointerdown', event => {
+            if (!event.isPrimary || (event.pointerType === 'mouse' && event.button !== 0)) return;
+            event.preventDefault();
+            event.stopPropagation();
+
+            const card = handle.closest('.ssfd-flavor-chip');
+            if (!card) return;
+            const startX = event.clientX;
+            const startY = event.clientY;
+            let sorting = false;
+            let finished = false;
+            let timer = null;
+
+            const activate = () => {
+                if (finished || sorting) return;
+                sorting = true;
+                card.classList.add('is-sorting');
+                list.classList.add('is-sorting');
+            };
+            const cleanup = save => {
+                if (finished) return;
+                finished = true;
+                clearTimeout(timer);
+                handle.removeEventListener('pointermove', onMove);
+                handle.removeEventListener('pointerup', onEnd);
+                handle.removeEventListener('pointercancel', onCancel);
+                try { handle.releasePointerCapture(event.pointerId); } catch {}
+                card.classList.remove('is-sorting');
+                list.classList.remove('is-sorting');
+                if (!sorting || !save) return;
+                ssfdSuppressFlavorApplyUntil = Date.now() + 350;
+                const state = characterState();
+                const orderedVisibleIds = [...list.querySelectorAll('.ssfd-flavor-chip')].map(item => item.dataset.flavorId);
+                state.flavors = reorderVisibleFlavors(state.flavors, orderedVisibleIds);
+                persist();
+            };
+            const onMove = moveEvent => {
+                if (!sorting) {
+                    if (Math.hypot(moveEvent.clientX - startX, moveEvent.clientY - startY) > 9) cleanup(false);
+                    return;
+                }
+                moveEvent.preventDefault();
+                if (main) {
+                    const bounds = main.getBoundingClientRect();
+                    if (moveEvent.clientY < bounds.top + 48) main.scrollTop -= 10;
+                    if (moveEvent.clientY > bounds.bottom - 48) main.scrollTop += 10;
+                }
+                const target = document.elementFromPoint(moveEvent.clientX, moveEvent.clientY)?.closest('.ssfd-flavor-chip');
+                if (!target || target === card || target.parentElement !== list) return;
+                const cards = [...list.querySelectorAll('.ssfd-flavor-chip')];
+                const from = cards.indexOf(card);
+                const to = cards.indexOf(target);
+                animateSortMove(list, () => from < to ? target.after(card) : target.before(card));
+            };
+            const onEnd = () => cleanup(true);
+            const onCancel = () => cleanup(false);
+
+            handle.setPointerCapture?.(event.pointerId);
+            handle.addEventListener('pointermove', onMove);
+            handle.addEventListener('pointerup', onEnd);
+            handle.addEventListener('pointercancel', onCancel);
+            if (event.pointerType === 'touch' || event.pointerType === 'pen') timer = setTimeout(activate, 360);
+            else activate();
+        });
+    });
+}
+
 function bindPanel(root) {
     if (ssfdBatchOwner !== characterKey()) {
         ssfdSelected.clear();
@@ -613,7 +743,24 @@ function bindPanel(root) {
     root.querySelector('[data-back]')?.addEventListener('click', () => { root.querySelector('.ssfd-settings-sheet').hidden = true; });
     root.querySelector('[data-save]')?.addEventListener('click', saveCurrent);
     root.querySelector('[data-restore-draft]')?.addEventListener('click', restoreDraft);
-    root.querySelectorAll('[data-flavor-id]').forEach(button => button.addEventListener('click', () => applyFlavor(button.dataset.flavorId)));
+    root.querySelector('[data-preset-filter]')?.addEventListener('change', event => {
+        ssfdPresetFilter = event.target.value;
+        renderPanel();
+    });
+    root.querySelectorAll('[data-flavor-id]').forEach(card => {
+        card.addEventListener('click', event => {
+            if (event.target.closest('.ssfd-drag-handle') || Date.now() < ssfdSuppressFlavorApplyUntil) return;
+            applyFlavor(card.dataset.flavorId);
+        });
+        card.addEventListener('keydown', event => {
+            if (event.target.closest('.ssfd-drag-handle')) return;
+            if (event.key === 'Enter' || event.key === ' ') {
+                event.preventDefault();
+                applyFlavor(card.dataset.flavorId);
+            }
+        });
+    });
+    bindFlavorSorting(root);
     root.querySelectorAll('[data-theme]').forEach(button => button.addEventListener('click', () => {
         settings().theme = button.dataset.theme;
         persist();
@@ -849,6 +996,7 @@ async function onContextMaybeChanged() {
         return;
     }
     currentCharacterKey = nextKey;
+    ssfdPresetFilter = FILTER_ALL;
     lastObservedFingerprint = '';
     try {
         await applyDefaultForCurrentCharacter();

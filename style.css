@@ -995,3 +995,81 @@ body > #ssfd-root {
     opacity: .75 !important;
     margin-top: 2px !important;
 }
+
+/* V1.0.8 preset filter and shared drag order */
+#ssfd-root .ssfd-preset-filter-wrap {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+    margin: 0 0 10px;
+}
+
+#ssfd-root .ssfd-preset-filter {
+    width: min(270px, 86%);
+    min-height: 38px;
+    padding: 7px 30px 7px 14px;
+    color: var(--ssfd-brown);
+    background: var(--ssfd-card);
+    border: 1px solid var(--ssfd-line);
+    border-radius: 12px;
+    outline: none;
+    text-align: center;
+    text-align-last: center;
+    font: 750 13px/1.2 var(--ssfd-font);
+}
+
+#ssfd-root .ssfd-preset-filter:focus {
+    border-color: var(--ssfd-blue-strong);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ssfd-blue) 18%, transparent);
+}
+
+#ssfd-root .ssfd-flavor-chip {
+    padding-left: 35px !important;
+    padding-right: 35px !important;
+    user-select: none;
+    -webkit-user-select: none;
+}
+
+#ssfd-root .ssfd-chip-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#ssfd-root .ssfd-drag-handle {
+    position: absolute !important;
+    z-index: 4 !important;
+    left: 6px;
+    bottom: 4px;
+    width: 27px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    color: var(--ssfd-muted);
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: grab;
+    touch-action: none;
+    -webkit-tap-highlight-color: transparent;
+}
+
+#ssfd-root .ssfd-drag-handle:active,
+#ssfd-root .ssfd-flavor-chip.is-sorting .ssfd-drag-handle {
+    cursor: grabbing;
+    color: var(--ssfd-blue-strong);
+    background: color-mix(in srgb, var(--ssfd-blue-soft) 72%, transparent);
+}
+
+#ssfd-root .ssfd-flavor-chip.is-sorting {
+    z-index: 8;
+    opacity: .86;
+    border-color: var(--ssfd-blue-strong) !important;
+    box-shadow: 0 9px 22px color-mix(in srgb, var(--ssfd-blue) 30%, transparent) !important;
+}
+
+#ssfd-root .ssfd-chips.is-sorting .ssfd-flavor-chip:not(.is-sorting) {
+    transition: transform 180ms ease-out;
+}

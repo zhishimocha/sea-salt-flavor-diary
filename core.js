@@ -1,4 +1,7 @@
 export const SCHEMA_VERSION = 1;
+export const FILTER_ALL = 'all';
+export const FILTER_CURRENT = 'current';
+export const FILTER_PRESET_PREFIX = 'preset:';
 
 export function clone(value) {
     return value == null ? value : JSON.parse(JSON.stringify(value));
@@ -85,6 +88,53 @@ export function snapshotFingerprint(snapshot) {
 
 export function findFlavor(characterState, id) {
     return characterState?.flavors?.find(flavor => flavor.id === id) || null;
+}
+
+export function flavorPresetName(flavor) {
+    return String(flavor?.snapshot?.presetName || '历史配置');
+}
+
+export function presetCounts(flavors = []) {
+    const counts = new Map();
+    for (const flavor of flavors) {
+        const name = flavorPresetName(flavor);
+        counts.set(name, (counts.get(name) || 0) + 1);
+    }
+    return counts;
+}
+
+export function filterFlavors(flavors = [], filter = FILTER_ALL, currentPresetName = '') {
+    if (filter === FILTER_ALL) return [...flavors];
+    const presetName = filter === FILTER_CURRENT
+        ? String(currentPresetName || '')
+        : filter.startsWith(FILTER_PRESET_PREFIX)
+            ? filter.slice(FILTER_PRESET_PREFIX.length)
+            : '';
+    return flavors.filter(flavor => flavorPresetName(flavor) === presetName);
+}
+
+/**
+ * Reorders only the visible subset while keeping every hidden flavor in its
+ * original slot. This gives the full list and every preset filter one shared
+ * order without disturbing other presets while a filter is active.
+ */
+export function reorderVisibleFlavors(flavors = [], orderedVisibleIds = []) {
+    const byId = new Map(flavors.map(flavor => [flavor.id, flavor]));
+    const visibleIds = new Set(orderedVisibleIds.filter(id => byId.has(id)));
+    const ordered = [];
+    const used = new Set();
+
+    for (const id of orderedVisibleIds) {
+        if (!visibleIds.has(id) || used.has(id)) continue;
+        ordered.push(byId.get(id));
+        used.add(id);
+    }
+    for (const flavor of flavors) {
+        if (visibleIds.has(flavor.id) && !used.has(flavor.id)) ordered.push(flavor);
+    }
+
+    let index = 0;
+    return flavors.map(flavor => visibleIds.has(flavor.id) ? ordered[index++] : flavor);
 }
 
 export function upsertFlavor(characterState, { id = null, name, snapshot }) {
