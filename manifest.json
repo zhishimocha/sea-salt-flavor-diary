@@ -1,1 +1,13 @@
-{  "display_name": "海盐预设档案",  "loading_order": 55,  "requires": [],  "optional": ["regex"],  "js": "index.js",  "css": "style.css",  "author": "Local",  "version": "1.0.12",  "homePage": "https://github.com/zhishimocha/sea-salt-flavor-diary",  "auto_update": true,  "minimum_client_version": "1.16.0"}
+{
+  "display_name": "海盐预设档案",
+  "loading_order": 55,
+  "requires": [],
+  "optional": ["regex"],
+  "js": "index.js",
+  "css": "style.css",
+  "author": "Local",
+  "version": "1.0.12",
+  "homePage": "https://github.com/zhishimocha/sea-salt-flavor-diary",
+  "auto_update": true,
+  "minimum_client_version": "1.16.0"
+}
