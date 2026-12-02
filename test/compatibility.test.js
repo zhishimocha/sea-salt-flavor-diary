@@ -16,7 +16,7 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.10');
+    assert.equal(manifest.version, '1.0.11');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
@@ -32,6 +32,8 @@ test('preset filter and pointer sorting are present without changing apply seman
     assert.doesNotMatch(source, /我的风味收藏/);
     assert.doesNotMatch(source, /ssfd-current-card/);
     assert.match(source, /ssfd-active-badge/);
+    assert.doesNotMatch(source, /fa-solid fa-check/);
+    assert.doesNotMatch(source, /isDefault \? '★' : '♡'/);
     assert.match(source, /pointerdown/);
     assert.match(source, /setPointerCapture/);
     assert.match(source, /reorderVisibleFlavors/);
