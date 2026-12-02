@@ -16,7 +16,7 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.8');
+    assert.equal(manifest.version, '1.0.9');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
@@ -28,7 +28,9 @@ test('night argyle lines cross the middle of the diamonds', () => {
 test('preset filter and pointer sorting are present without changing apply semantics', () => {
     const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
     assert.match(source, /data-preset-filter/);
-    assert.match(source, /FILTER_CURRENT/);
+    assert.doesNotMatch(source, /当前预设（/);
+    assert.doesNotMatch(source, /我的风味收藏/);
+    assert.match(source, /ssfd-current-summary/);
     assert.match(source, /pointerdown/);
     assert.match(source, /setPointerCapture/);
     assert.match(source, /reorderVisibleFlavors/);
