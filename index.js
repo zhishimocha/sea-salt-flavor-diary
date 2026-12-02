@@ -40,7 +40,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.10';
+const VERSION = '1.0.11';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -356,9 +356,8 @@ function savedCards(state, currentPresetName) {
         const isDefault = flavor.id === state.defaultFlavorId;
         return `<div class="ssfd-flavor-chip ${selected ? 'is-active' : ''}" data-flavor-id="${escapeHtml(flavor.id)}" role="button" tabindex="0">
             ${selected ? '<span class="ssfd-active-badge">⭐ 当前风味</span>' : ''}
-            <span class="ssfd-chip-icon">${isDefault ? '★' : '♡'}</span>
+            ${isDefault ? '<span class="ssfd-chip-icon" aria-label="默认风味">★</span>' : ''}
             <span class="ssfd-chip-name">${escapeHtml(flavor.name)}</span>
-            ${selected ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : ''}
             <button class="ssfd-drag-handle" type="button" aria-label="拖动排序" title="拖动排序"><i class="fa-solid fa-grip-lines" aria-hidden="true"></i></button>
         </div>`;
     }).join('');

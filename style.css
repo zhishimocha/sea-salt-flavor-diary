@@ -227,7 +227,6 @@
 #ssfd-root .ssfd-flavor-chip::after { content: ""; position: absolute; inset: 7px; border: 1px dashed color-mix(in srgb, var(--ssfd-stitch) 46%, transparent); border-radius: 12px; pointer-events: none; }
 #ssfd-root .ssfd-flavor-chip > * { position: relative; z-index: 2; }
 #ssfd-root .ssfd-flavor-chip.is-active { background: var(--ssfd-blue-soft); border-color: var(--ssfd-blue-strong); box-shadow: 0 4px 13px color-mix(in srgb, var(--ssfd-blue) 24%, transparent); }
-#ssfd-root .ssfd-flavor-chip .fa-check { position: absolute; right: 7px; top: 6px; width: 18px; height: 18px; display: grid; place-items: center; border-radius: 50%; color: #fff; background: var(--ssfd-blue-strong); font-size: 10px; }
 #ssfd-root .ssfd-chip-icon { color: var(--ssfd-blue-strong); }
 #ssfd-root .ssfd-empty { grid-column: 1 / -1; padding: 18px; text-align: center; color: var(--ssfd-muted); border: 1px dashed var(--ssfd-line); border-radius: 16px; font-size: 12px; }
 
@@ -1074,7 +1073,7 @@ body > #ssfd-root {
     transition: transform 180ms ease-out;
 }
 
-/* V1.0.10: current state lives on the applied flavor card */
+/* V1.0.11: current state lives only on the applied flavor badge */
 #ssfd-root .ssfd-collection {
     margin-top: 0 !important;
 }
