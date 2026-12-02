@@ -1,4 +1,4 @@
-{ value: FILTER_ALL, label: '全部预设' },import {
+import {
     characters,
     eventSource,
     event_types,
@@ -334,7 +334,7 @@ function presetFilterMarkup(state) {
     if (!validFilters.has(ssfdPresetFilter)) ssfdPresetFilter = FILTER_ALL;
 
     const options = [
-        { value: FILTER_ALL, label: `全部预设（${state.flavors.length}）` },
+        { value: FILTER_ALL, label: `` },
         ...[...counts.entries()]
             .map(([name, count]) => ({ value: `${FILTER_PRESET_PREFIX}${name}`, label: `${name}（${count}）` })),
     ];
