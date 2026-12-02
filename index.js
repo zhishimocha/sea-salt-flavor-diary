@@ -1,4 +1,4 @@
-import {
+{ value: FILTER_ALL, label: '全部预设' },import {
     characters,
     eventSource,
     event_types,
