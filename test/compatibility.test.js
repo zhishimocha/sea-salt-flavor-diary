@@ -16,13 +16,23 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.7');
+    assert.equal(manifest.version, '1.0.8');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
 test('night argyle lines cross the middle of the diamonds', () => {
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
     assert.match(css, /background-position:\s*34px 0, 34px 0, 0 0 !important;/);
+});
+
+test('preset filter and pointer sorting are present without changing apply semantics', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    assert.match(source, /data-preset-filter/);
+    assert.match(source, /FILTER_CURRENT/);
+    assert.match(source, /pointerdown/);
+    assert.match(source, /setPointerCapture/);
+    assert.match(source, /reorderVisibleFlavors/);
+    assert.match(source, /applyFlavor\(card\.dataset\.flavorId\)/);
 });
 
 test('all expected 1.16 integration points exist in pinned source', { skip: !fs.existsSync(reference) }, () => {
