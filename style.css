@@ -461,6 +461,8 @@ body > #ssfd-root {
 
 #ssfd-root .ssfd-modal:not([hidden]) {
     display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
     visibility: visible !important;
     opacity: 1 !important;
     z-index: 100 !important;
@@ -1073,9 +1075,13 @@ body > #ssfd-root {
     transition: transform 180ms ease-out;
 }
 
-/* V1.0.11: current state lives only on the applied flavor badge */
+/* V1.0.12: compact filter, balanced list spacing and centered save modal */
 #ssfd-root .ssfd-collection {
     margin-top: 0 !important;
+}
+
+#ssfd-root .ssfd-collection + .ssfd-save {
+    margin-top: 14px !important;
 }
 
 #ssfd-root .ssfd-preset-filter-wrap {
@@ -1112,17 +1118,6 @@ body > #ssfd-root {
     color: #f4edda;
     background: #194a38;
     border-color: #a89060;
-}
-
-
-/* V1.0.12: balanced list spacing and centered save modal */
-#ssfd-root .ssfd-collection + .ssfd-save {
-    margin-top: 14px !important;
-}
-
-#ssfd-root .ssfd-modal:not([hidden]) {
-    align-items: center !important;
-    justify-content: center !important;
 }
 
 #ssfd-root .ssfd-modal-card {

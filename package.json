@@ -1,1 +1,9 @@
-{  "name": "sea-salt-flavor-diary",  "version": "1.0.12",  "private": true,  "type": "module",  "scripts": {    "test": "node --test"  }}
+{
+  "name": "sea-salt-flavor-diary",
+  "version": "1.0.12",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
