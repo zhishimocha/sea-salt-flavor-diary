@@ -40,7 +40,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.0.9';
+const VERSION = '1.0.10';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -355,6 +355,7 @@ function savedCards(state, currentPresetName) {
         const selected = flavor.id === state.activeFlavorId;
         const isDefault = flavor.id === state.defaultFlavorId;
         return `<div class="ssfd-flavor-chip ${selected ? 'is-active' : ''}" data-flavor-id="${escapeHtml(flavor.id)}" role="button" tabindex="0">
+            ${selected ? '<span class="ssfd-active-badge">⭐ 当前风味</span>' : ''}
             <span class="ssfd-chip-icon">${isDefault ? '★' : '♡'}</span>
             <span class="ssfd-chip-name">${escapeHtml(flavor.name)}</span>
             ${selected ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : ''}
@@ -386,8 +387,6 @@ function panelMarkup() {
     if (!state || !character) {
         return `<div class="ssfd-window"><header class="ssfd-topbar"><span>🧩 SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span><button data-close type="button">×</button></header><div class="ssfd-no-character">打开一个角色聊天后，就可以整理它的风味啦。</div></div>`;
     }
-    const flavor = activeFlavor(state);
-    const defaultFlavor = findFlavor(state, state.defaultFlavorId);
     const preset = currentPresetInfo();
     const draft = state.draft;
     return `<div class="ssfd-window">
@@ -405,13 +404,6 @@ function panelMarkup() {
                 <h2>海盐预设档案</h2>
                 <p>Sea Salt Preset Archive</p>
                 <span>♥ 海盐奶糖 · 蓝调版 ♥</span>
-            </section>
-            <section class="ssfd-current-card">
-                <div class="ssfd-current-summary">
-                    <span class="ssfd-label">⭐ 当前风味</span>
-                    <h3>${escapeHtml(flavor?.name || '未保存的自由搭配')}</h3>
-                </div>
-                <p class="ssfd-current-meta">🐾 ${escapeHtml(preset.name)}<span> · </span>${defaultFlavor ? `默认：${escapeHtml(defaultFlavor.name)}${flavor && flavor.id !== defaultFlavor.id ? ' · 临时使用' : ''}` : '尚未设置默认搭配'}</p>
             </section>
             <section class="ssfd-collection">
                 ${presetFilterMarkup(state)}

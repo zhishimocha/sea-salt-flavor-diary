@@ -1074,67 +1074,43 @@ body > #ssfd-root {
     transition: transform 180ms ease-out;
 }
 
-/* V1.0.9 compact current summary and title-free collection */
-#ssfd-root .ssfd-current-card {
-    min-height: 0 !important;
-    padding: 10px 14px !important;
-}
-
-#ssfd-root .ssfd-current-card::after {
-    inset: 5px !important;
-    border-radius: 11px !important;
-}
-
-#ssfd-root .ssfd-current-summary {
-    position: relative;
-    z-index: 2;
-    display: flex;
-    align-items: center;
-    min-width: 0;
-    gap: 10px;
-}
-
-#ssfd-root .ssfd-current-card .ssfd-label {
-    position: static !important;
-    flex: 0 0 auto;
-    display: inline-flex !important;
-    align-items: center;
-    margin: 0 !important;
-    padding: 4px 9px !important;
-    transform: none !important;
-    box-shadow: none !important;
-    border-radius: 999px !important;
-    font-size: 11px !important;
-    line-height: 1.25;
-}
-
-#ssfd-root .ssfd-current-card h3 {
-    min-width: 0;
-    margin: 0 !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 16px !important;
-    line-height: 1.35;
-}
-
-#ssfd-root .ssfd-current-card .ssfd-current-meta {
-    position: relative;
-    z-index: 2;
-    margin: 6px 2px 0 !important;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    color: var(--ssfd-muted) !important;
-    font-size: 11px !important;
-    font-weight: 500 !important;
-    line-height: 1.4 !important;
-}
-
+/* V1.0.10: current state lives on the applied flavor card */
 #ssfd-root .ssfd-collection {
-    margin-top: 10px !important;
+    margin-top: 0 !important;
 }
 
 #ssfd-root .ssfd-preset-filter-wrap {
-    margin-bottom: 9px;
+    margin-bottom: 10px;
+}
+
+#ssfd-root .ssfd-flavor-chip.is-active {
+    margin-top: 15px;
+    overflow: visible;
+}
+
+#ssfd-root .ssfd-active-badge {
+    position: absolute !important;
+    z-index: 6 !important;
+    top: -16px;
+    left: 14px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 24px;
+    padding: 3px 10px;
+    color: #fff;
+    background: var(--ssfd-blue-strong);
+    border: 1px solid color-mix(in srgb, var(--ssfd-paper) 74%, var(--ssfd-blue-strong));
+    border-radius: 999px;
+    box-shadow: 0 3px 8px color-mix(in srgb, var(--ssfd-blue-strong) 28%, transparent);
+    white-space: nowrap;
+    font-size: 10.5px;
+    font-weight: 850;
+    line-height: 1;
+    pointer-events: none;
+}
+
+#ssfd-root[data-theme="night"] .ssfd-active-badge {
+    color: #f4edda;
+    background: #194a38;
+    border-color: #a89060;
 }
