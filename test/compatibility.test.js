@@ -1,4 +1,4 @@
-import test from 'node:test';
+    assert.equal(manifest.version, '1.0.12');
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -16,7 +16,7 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.11');
+    assert.equal(manifest.version, '1.0.12');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
