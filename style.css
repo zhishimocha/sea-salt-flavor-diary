@@ -787,8 +787,8 @@ body > #ssfd-root {
         linear-gradient(-45deg, transparent calc(50% - 0.7px), #bfa36b2e calc(50% - 0.7px), #bfa36b2e calc(50% + 0.7px), transparent calc(50% + 0.7px));
     background-size: 68px 68px, 68px 68px;
     background-position: 34px 0, 34px 0;
-    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 14px);
-    mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 14px);
+    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px);
+    mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px);
 }
 
 #ssfd-root[data-theme="night"] .ssfd-window::after {
@@ -1131,15 +1131,20 @@ body > #ssfd-root {
 
 /* V1.1.0: 对比、备注与跨角色复制 */
 #ssfd-root .ssfd-preset-filter-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
     align-items: center;
     gap: 7px;
 }
 
 #ssfd-root .ssfd-preset-filter {
-    width: min(220px, 62%);
+    width: 100%;
+    min-width: 0;
 }
 
 #ssfd-root .ssfd-compare-entry {
+    width: 100%;
+    min-width: 0;
     min-height: 38px;
     padding: 7px 10px;
     color: var(--ssfd-brown);
@@ -1195,8 +1200,11 @@ body > #ssfd-root {
 #ssfd-root .ssfd-compare-modal,
 #ssfd-root .ssfd-copy-modal {
     width: min(390px, calc(100% - 24px));
-    max-height: min(690px, calc(100dvh - 32px));
+    max-height: calc(100% - 24px);
     overflow-y: auto;
+    overscroll-behavior: contain;
+    touch-action: pan-y;
+    -webkit-overflow-scrolling: touch;
     text-align: left;
 }
 
@@ -1257,9 +1265,3 @@ body > #ssfd-root {
 #ssfd-root .ssfd-role-list label { display: flex; align-items: center; gap: 9px; padding: 9px 10px; color: var(--ssfd-brown); background: var(--ssfd-card-2); border: 1px solid var(--ssfd-line); border-radius: 10px; font-size: 13px; }
 #ssfd-root .ssfd-role-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--ssfd-blue-strong); }
 #ssfd-root .ssfd-modal-actions { display: grid; gap: 7px; }
-
-@media (max-width: 360px) {
-    #ssfd-root .ssfd-preset-filter-wrap { flex-wrap: wrap; }
-    #ssfd-root .ssfd-preset-filter { width: 100%; }
-    #ssfd-root .ssfd-compare-entry { width: 100%; }
-}

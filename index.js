@@ -358,9 +358,9 @@ function presetFilterMarkup(state) {
         ...[...counts.entries()]
             .map(([name, count]) => ({ value: `${FILTER_PRESET_PREFIX}${name}`, label: `${name}（${count}）` })),
     ];
-    return `<div class="ssfd-preset-filter-wrap"><select class="ssfd-preset-filter" data-preset-filter aria-label="按预设筛选风味">
+    return `<div class="ssfd-preset-filter-wrap"><button class="ssfd-compare-entry" data-compare type="button"><i class="fa-solid fa-code-compare"></i> 风味对比</button><select class="ssfd-preset-filter" data-preset-filter aria-label="按预设筛选风味">
         ${options.map(option => `<option value="${escapeHtml(option.value)}" ${option.value === ssfdPresetFilter ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}
-    </select><button class="ssfd-compare-entry" data-compare type="button"><i class="fa-solid fa-code-compare"></i> 风味对比</button></div>`;
+    </select></div>`;
 }
 
 function savedCards(state, currentPresetName) {
