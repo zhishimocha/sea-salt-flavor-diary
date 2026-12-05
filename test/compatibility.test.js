@@ -16,7 +16,7 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.2.0');
+    assert.equal(manifest.version, '1.2.1');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
@@ -58,6 +58,17 @@ test('comparison, notes and character copy stay isolated from apply flow', () =>
     assert.doesNotMatch(source, /ST-BaiBai-Tools|from ['"].*baibai/i);
     const comparisonBody = source.slice(source.indexOf('function openComparisonModal'), source.indexOf('function copyTargets'));
     assert.doesNotMatch(comparisonBody, /applySnapshot\(/);
+});
+
+test('cross-character copy uses tappable pressed-state rows instead of host-styled checkboxes', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    assert.match(source, /data-copy-flavor[^>]*aria-pressed/);
+    assert.match(source, /data-copy-role[^>]*aria-pressed/);
+    assert.match(source, /addEventListener\('click'/);
+    assert.doesNotMatch(source, /data-copy-(?:flavor|role) type="checkbox"/);
+    assert.match(css, /\.ssfd-copy-modal \.ssfd-select-row\.is-selected/);
+    assert.match(css, /\.ssfd-select-row\.is-selected \.ssfd-select-mark/);
 });
 
 test('comparison entry shares one row with the preset filter and stays on the left', () => {
