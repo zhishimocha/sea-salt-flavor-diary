@@ -16,7 +16,7 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.2.1');
+    assert.equal(manifest.version, '1.2.2');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
@@ -67,8 +67,17 @@ test('cross-character copy uses tappable pressed-state rows instead of host-styl
     assert.match(source, /data-copy-role[^>]*aria-pressed/);
     assert.match(source, /addEventListener\('click'/);
     assert.doesNotMatch(source, /data-copy-(?:flavor|role) type="checkbox"/);
+    assert.doesNotMatch(source, /ssfd-select-mark[^>]*>✓</);
     assert.match(css, /\.ssfd-copy-modal \.ssfd-select-row\.is-selected/);
     assert.match(css, /\.ssfd-select-row\.is-selected \.ssfd-select-mark/);
+});
+
+test('role selection keeps controls visible while only the role list scrolls', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    assert.match(source, /ssfd-copy-modal is-role-step/);
+    assert.match(css, /\.ssfd-copy-modal\.is-role-step\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow:\s*hidden;/s);
+    assert.match(css, /\.ssfd-copy-modal\.is-role-step \.ssfd-role-list\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s);
 });
 
 test('comparison entry shares one row with the preset filter and stays on the left', () => {

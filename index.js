@@ -43,7 +43,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.2.1';
+const VERSION = '1.2.2';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -666,7 +666,7 @@ function openCopyModal() {
             <p class="ssfd-step-hint">第一步：选择需要复制的风味，可多选</p>
             <div class="ssfd-copy-flavor-list">${state.flavors.length ? state.flavors.map(flavor => {
                 const selected = selectedFlavorIds.has(flavor.id);
-                return `<button class="ssfd-select-row ${selected ? 'is-selected' : ''}" data-copy-flavor type="button" value="${escapeHtml(flavor.id)}" aria-pressed="${selected}"><span class="ssfd-select-mark" aria-hidden="true">✓</span><span class="ssfd-select-copy"><b>${escapeHtml(flavor.name)}</b><small>${escapeHtml(flavor.snapshot?.presetName || '历史配置')}</small></span></button>`;
+                return `<button class="ssfd-select-row ${selected ? 'is-selected' : ''}" data-copy-flavor type="button" value="${escapeHtml(flavor.id)}" aria-pressed="${selected}"><span class="ssfd-select-mark" aria-hidden="true"></span><span class="ssfd-select-copy"><b>${escapeHtml(flavor.name)}</b><small>${escapeHtml(flavor.snapshot?.presetName || '历史配置')}</small></span></button>`;
             }).join('') : '<p class="ssfd-no-diff">当前角色还没有可复制的风味。</p>'}</div>
             <div class="ssfd-modal-actions"><button class="primary" data-copy-next type="button">下一步</button><button data-modal-close type="button">取消</button></div></div>`;
         modal.querySelectorAll('[data-modal-close]').forEach(button => button.addEventListener('click', close));
@@ -683,12 +683,12 @@ function openCopyModal() {
     };
 
     const drawRoleStep = () => {
-        modal.innerHTML = `<div class="ssfd-modal-card ssfd-copy-modal"><header><h3>跨角色复制 · 选择角色</h3><button data-modal-close type="button">×</button></header>
+        modal.innerHTML = `<div class="ssfd-modal-card ssfd-copy-modal is-role-step"><header><h3>跨角色复制 · 选择角色</h3><button data-modal-close type="button">×</button></header>
             <p class="ssfd-step-hint">第二步：选择目标角色，可搜索及多选</p>
             <input data-role-search type="search" placeholder="搜索角色" autocomplete="off">
             <div class="ssfd-role-list">${targets.length ? targets.map(target => {
                 const selected = selectedRoleKeys.has(target.key);
-                return `<button class="ssfd-select-row ${selected ? 'is-selected' : ''}" data-copy-role data-role-name="${escapeHtml(target.name.toLowerCase())}" type="button" value="${escapeHtml(target.key)}" aria-pressed="${selected}"><span class="ssfd-select-mark" aria-hidden="true">✓</span><span class="ssfd-select-copy">${escapeHtml(target.name)}</span></button>`;
+                return `<button class="ssfd-select-row ${selected ? 'is-selected' : ''}" data-copy-role data-role-name="${escapeHtml(target.name.toLowerCase())}" type="button" value="${escapeHtml(target.key)}" aria-pressed="${selected}"><span class="ssfd-select-mark" aria-hidden="true"></span><span class="ssfd-select-copy">${escapeHtml(target.name)}</span></button>`;
             }).join('') : '<p class="ssfd-no-diff">暂时没有其他角色可复制。</p>'}</div>
             <p class="ssfd-copy-count" data-copy-count></p>
             <div class="ssfd-modal-actions"><button class="primary" data-copy-confirm type="button">确认复制</button><button data-copy-back type="button">上一步</button><button data-modal-close type="button">取消</button></div></div>`;
