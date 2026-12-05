@@ -43,7 +43,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.1.0';
+const VERSION = '1.2.0';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -358,7 +358,7 @@ function presetFilterMarkup(state) {
         ...[...counts.entries()]
             .map(([name, count]) => ({ value: `${FILTER_PRESET_PREFIX}${name}`, label: `${name}（${count}）` })),
     ];
-    return `<div class="ssfd-preset-filter-wrap"><button class="ssfd-compare-entry" data-compare type="button"><i class="fa-solid fa-code-compare"></i> 风味对比</button><select class="ssfd-preset-filter" data-preset-filter aria-label="按预设筛选风味">
+    return `<div class="ssfd-preset-filter-wrap"><button class="ssfd-copy-entry" data-copy-open type="button"><i class="fa-solid fa-copy"></i> 跨角色复制</button><select class="ssfd-preset-filter" data-preset-filter aria-label="按预设筛选风味">
         ${options.map(option => `<option value="${escapeHtml(option.value)}" ${option.value === ssfdPresetFilter ? 'selected' : ''}>${escapeHtml(option.label)}</option>`).join('')}
     </select></div>`;
 }
@@ -394,7 +394,6 @@ function managementRows(state) {
         <div><strong>${escapeHtml(flavor.name)}</strong><small>${escapeHtml(flavor.snapshot?.presetName || '当前预设')}${flavor.note ? ` · ${escapeHtml(flavor.note)}` : ''}</small></div>
         <div class="ssfd-row-actions">
             <button type="button" data-action="default" title="设为默认">${flavor.id === state.defaultFlavorId ? '★' : '☆'}</button>
-            <button type="button" data-action="copy" title="复制到其他角色"><i class="fa-solid fa-copy"></i></button>
             <button type="button" data-action="edit" title="编辑风味"><i class="fa-solid fa-pen"></i></button>
             <button type="button" data-action="delete" title="删除"><i class="fa-solid fa-trash"></i></button>
         </div>
@@ -413,7 +412,7 @@ function panelMarkup() {
         <header class="ssfd-topbar">
             <span><i class="fa-solid fa-puzzle-piece"></i> SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span>
             <div>
-                
+                <button data-compare title="风味对比" type="button"><i class="fa-solid fa-code-compare"></i></button>
                 <button data-settings title="管理" type="button"><i class="fa-solid fa-gear"></i></button>
                 <button data-close title="关闭" type="button"><i class="fa-solid fa-xmark"></i></button>
             </div>
@@ -525,28 +524,53 @@ function showModal({ title, value = '', placeholder = '', note = null, notePlace
     });
 }
 
-function diffRows(diff) {
-    const rows = [];
-    if (diff.more?.length) rows.push(`<div class="ssfd-diff-row is-more"><b>＋ 多开</b><span>${diff.more.map(escapeHtml).join('、')}</span></div>`);
-    if (diff.less?.length) rows.push(`<div class="ssfd-diff-row is-less"><b>－ 少开</b><span>${diff.less.map(escapeHtml).join('、')}</span></div>`);
-    return rows.join('');
+function uniqueNamesMarkup(names = []) {
+    return names.map(name => `<div class="ssfd-unique-item">${escapeHtml(name)}</div>`).join('');
 }
 
-function diffItemRow(item) {
-    const more = item.kind === 'more';
-    return `<div class="ssfd-diff-row ${more ? 'is-more' : 'is-less'}"><b>${more ? '＋ 多开' : '－ 少开'}</b><span>${escapeHtml(item.name)}</span></div>`;
+function uniqueItemRow(item) {
+    return `<div class="ssfd-unique-item">${escapeHtml(item.name)}</div>`;
 }
 
-function promptDiffMarkup(diff, rawGroups) {
-    const blocks = arrangePromptDifferences(diff, rawGroups);
-    if (!blocks) return diffRows(diff);
+function promptUniqueMarkup(diff, rawGroups, side) {
+    const isLeft = side === 'left';
+    const selected = {
+        more: isLeft ? [] : diff.more,
+        less: isLeft ? diff.less : [],
+        entries: {
+            more: isLeft ? [] : diff.entries.more,
+            less: isLeft ? diff.entries.less : [],
+        },
+    };
+    const blocks = arrangePromptDifferences(selected, rawGroups);
+    if (!blocks) return uniqueNamesMarkup(isLeft ? diff.less : diff.more);
     return blocks.map(block => {
-        if (block.type === 'item') return diffItemRow(block);
+        if (block.type === 'item') return uniqueItemRow(block);
         return `<details class="ssfd-prompt-diff-group" open>
-            <summary><span>${escapeHtml(block.name)}</span><b>${block.count} 处差异</b></summary>
-            <div>${block.items.map(diffItemRow).join('')}</div>
+            <summary><span>${escapeHtml(block.name)}</span><b>${block.count} 项</b></summary>
+            <div>${block.items.map(uniqueItemRow).join('')}</div>
         </details>`;
     }).join('');
+}
+
+function flavorUniqueCount(diff, side) {
+    const key = side === 'left' ? 'less' : 'more';
+    return (diff.prompts?.[key]?.length || 0)
+        + (diff.regex || []).reduce((total, group) => total + (group[key]?.length || 0), 0);
+}
+
+function flavorUniqueCard(flavor, diff, promptGroups, side) {
+    const key = side === 'left' ? 'less' : 'more';
+    const promptRows = promptUniqueMarkup(diff.prompts, promptGroups, side);
+    const regexRows = diff.regex.map(group => {
+        const rows = uniqueNamesMarkup(group[key]);
+        return rows ? `<div class="ssfd-diff-group"><h5>${escapeHtml(group.label)}</h5>${rows}</div>` : '';
+    }).join('');
+    const count = flavorUniqueCount(diff, side);
+    const body = promptRows || regexRows
+        ? `${promptRows ? `<div class="ssfd-diff-group"><h5>预设条目</h5>${promptRows}</div>` : ''}${regexRows}`
+        : '<p class="ssfd-no-diff">没有独有开启项</p>';
+    return `<article class="ssfd-diff-card"><div class="ssfd-diff-card-title"><h4>${escapeHtml(flavor.name)}</h4><b>${count} 项独有开启</b></div>${body}</article>`;
 }
 
 function openComparisonModal() {
@@ -558,31 +582,51 @@ function openComparisonModal() {
         ? ssfdPresetFilter.slice(FILTER_PRESET_PREFIX.length)
         : '';
     let presetName = counts.has(filteredPreset) ? filteredPreset : [...counts.keys()][0] || '';
-    let referenceId = '';
+    let leftId = '';
+    let rightId = '';
 
     const draw = () => {
         const flavors = state.flavors.filter(flavor => String(flavor.snapshot?.presetName || '历史配置') === presetName);
+        if (!flavors.some(flavor => flavor.id === leftId)) leftId = flavors[0]?.id || '';
+        if (!flavors.some(flavor => flavor.id === rightId) || rightId === leftId) {
+            rightId = flavors.find(flavor => flavor.id !== leftId)?.id || '';
+        }
+        const left = findFlavor(state, leftId);
+        const right = findFlavor(state, rightId);
+        const enough = Boolean(left && right);
+        const diff = enough ? compareFlavorSwitches(left, right) : null;
         const promptGroups = presetPromptGroups(presetName);
-        if (!flavors.some(flavor => flavor.id === referenceId)) referenceId = flavors[0]?.id || '';
-        const reference = findFlavor(state, referenceId);
-        const cards = flavors.filter(flavor => flavor.id !== referenceId).map(flavor => {
-            const diff = compareFlavorSwitches(reference, flavor);
-            const promptRows = promptDiffMarkup(diff.prompts, promptGroups);
-            const regexRows = diff.regex.map(group => `<div class="ssfd-diff-group"><h5>${escapeHtml(group.label)}</h5>${diffRows(group)}</div>`).join('');
-            const body = promptRows || regexRows
-                ? `${promptRows ? `<div class="ssfd-diff-group"><h5>预设条目</h5>${promptRows}</div>` : ''}${regexRows}`
-                : '<p class="ssfd-no-diff">无差异</p>';
-            return `<article class="ssfd-diff-card"><h4>${escapeHtml(flavor.name)}</h4><p>相比「${escapeHtml(reference?.name || '')}」</p>${body}</article>`;
-        }).join('');
+        const leftCount = diff ? flavorUniqueCount(diff, 'left') : 0;
+        const rightCount = diff ? flavorUniqueCount(diff, 'right') : 0;
+        const cards = enough
+            ? `${flavorUniqueCard(left, diff, promptGroups, 'left')}${flavorUniqueCard(right, diff, promptGroups, 'right')}`
+            : '<p class="ssfd-no-diff">这个预设至少需要两份风味才能对比。</p>';
+
         modal.innerHTML = `<div class="ssfd-modal-card ssfd-compare-modal">
             <header><h3>风味差异对比</h3><button data-modal-close type="button" aria-label="关闭">×</button></header>
             <label>选择预设<select data-compare-preset>${[...counts.keys()].map(name => `<option value="${escapeHtml(name)}" ${name === presetName ? 'selected' : ''}>${escapeHtml(name)}</option>`).join('')}</select></label>
-            <label>参照风味<select data-compare-reference>${flavors.map(flavor => `<option value="${escapeHtml(flavor.id)}" ${flavor.id === referenceId ? 'selected' : ''}>${escapeHtml(flavor.name)}</option>`).join('')}</select></label>
-            <div class="ssfd-diff-list">${flavors.length < 2 ? '<p class="ssfd-no-diff">这个预设至少需要两份风味才能对比。</p>' : cards}</div>
+            <label>风味一<select data-compare-left>${flavors.map(flavor => `<option value="${escapeHtml(flavor.id)}" ${flavor.id === leftId ? 'selected' : ''} ${flavor.id === rightId ? 'disabled' : ''}>${escapeHtml(flavor.name)}</option>`).join('')}</select></label>
+            <label>风味二<select data-compare-right>${flavors.map(flavor => `<option value="${escapeHtml(flavor.id)}" ${flavor.id === rightId ? 'selected' : ''} ${flavor.id === leftId ? 'disabled' : ''}>${escapeHtml(flavor.name)}</option>`).join('')}</select></label>
+            ${enough ? `<p class="ssfd-diff-summary">共 ${leftCount + rightCount} 处差异 · 两份风味各自独有的开启项</p>` : ''}
+            <div class="ssfd-diff-list">${cards}</div>
         </div>`;
         modal.querySelector('[data-modal-close]')?.addEventListener('click', () => { modal.hidden = true; modal.innerHTML = ''; });
-        modal.querySelector('[data-compare-preset]')?.addEventListener('change', event => { presetName = event.target.value; referenceId = ''; draw(); });
-        modal.querySelector('[data-compare-reference]')?.addEventListener('change', event => { referenceId = event.target.value; draw(); });
+        modal.querySelector('[data-compare-preset]')?.addEventListener('change', event => {
+            presetName = event.target.value;
+            leftId = '';
+            rightId = '';
+            draw();
+        });
+        modal.querySelector('[data-compare-left]')?.addEventListener('change', event => {
+            leftId = event.target.value;
+            if (leftId === rightId) rightId = flavors.find(flavor => flavor.id !== leftId)?.id || '';
+            draw();
+        });
+        modal.querySelector('[data-compare-right]')?.addEventListener('change', event => {
+            rightId = event.target.value;
+            if (rightId === leftId) leftId = flavors.find(flavor => flavor.id !== rightId)?.id || '';
+            draw();
+        });
     };
     modal.hidden = false;
     draw();
@@ -599,34 +643,84 @@ function copyTargets() {
     }).filter(Boolean);
 }
 
-function openCopyModal(flavor) {
+function openCopyModal() {
     const modal = document.querySelector(`#${ROOT_ID} .ssfd-modal`);
-    if (!modal || !flavor) return;
+    const state = characterState();
+    if (!modal || !state) return;
     const targets = copyTargets();
-    modal.hidden = false;
-    modal.innerHTML = `<div class="ssfd-modal-card ssfd-copy-modal"><header><h3>复制「${escapeHtml(flavor.name)}」</h3><button data-modal-close type="button">×</button></header>
-        <input data-role-search type="search" placeholder="搜索角色" autocomplete="off">
-        <div class="ssfd-role-list">${targets.length ? targets.map(target => `<label data-role-name="${escapeHtml(target.name.toLowerCase())}"><input type="checkbox" value="${escapeHtml(target.key)}">${escapeHtml(target.name)}</label>`).join('') : '<p class="ssfd-no-diff">暂时没有其他角色可复制。</p>'}</div>
-        <div class="ssfd-modal-actions"><button class="primary" data-copy-confirm type="button">复制到所选角色</button><button data-modal-close type="button">取消</button></div></div>`;
-    modal.querySelectorAll('[data-modal-close]').forEach(button => button.addEventListener('click', () => { modal.hidden = true; modal.innerHTML = ''; }));
-    modal.querySelector('[data-role-search]')?.addEventListener('input', event => {
-        const query = event.target.value.trim().toLowerCase();
-        modal.querySelectorAll('[data-role-name]').forEach(row => { row.hidden = Boolean(query && !row.dataset.roleName.includes(query)); });
-    });
-    modal.querySelector('[data-copy-confirm]')?.addEventListener('click', () => {
-        const keys = [...modal.querySelectorAll('.ssfd-role-list input:checked')].map(input => input.value);
-        if (!keys.length) return toastr.warning('请至少选择一个目标角色。');
-        for (const key of keys) {
-            const meta = targets.find(target => target.key === key) || {};
-            const targetState = normalizeCharacterState(settings().characters[key], meta);
-            settings().characters[key] = targetState;
-            copyFlavorToCharacter(targetState, flavor);
-        }
-        persist();
+    const selectedFlavorIds = new Set();
+    const selectedRoleKeys = new Set();
+
+    const close = () => {
         modal.hidden = true;
         modal.innerHTML = '';
-        toastr.success(`已复制到 ${keys.length} 个角色，原有风味没有变动。`, '海盐预设档案');
-    });
+    };
+
+    const drawFlavorStep = () => {
+        modal.innerHTML = `<div class="ssfd-modal-card ssfd-copy-modal"><header><h3>跨角色复制 · 选择风味</h3><button data-modal-close type="button">×</button></header>
+            <p class="ssfd-step-hint">第一步：选择需要复制的风味，可多选</p>
+            <div class="ssfd-copy-flavor-list">${state.flavors.length ? state.flavors.map(flavor => `<label><input data-copy-flavor type="checkbox" value="${escapeHtml(flavor.id)}" ${selectedFlavorIds.has(flavor.id) ? 'checked' : ''}><span><b>${escapeHtml(flavor.name)}</b><small>${escapeHtml(flavor.snapshot?.presetName || '历史配置')}</small></span></label>`).join('') : '<p class="ssfd-no-diff">当前角色还没有可复制的风味。</p>'}</div>
+            <div class="ssfd-modal-actions"><button class="primary" data-copy-next type="button">下一步</button><button data-modal-close type="button">取消</button></div></div>`;
+        modal.querySelectorAll('[data-modal-close]').forEach(button => button.addEventListener('click', close));
+        modal.querySelectorAll('[data-copy-flavor]').forEach(input => input.addEventListener('change', () => {
+            if (input.checked) selectedFlavorIds.add(input.value);
+            else selectedFlavorIds.delete(input.value);
+        }));
+        modal.querySelector('[data-copy-next]')?.addEventListener('click', () => {
+            if (!selectedFlavorIds.size) return toastr.warning('请至少选择一份风味。');
+            drawRoleStep();
+        });
+    };
+
+    const drawRoleStep = () => {
+        modal.innerHTML = `<div class="ssfd-modal-card ssfd-copy-modal"><header><h3>跨角色复制 · 选择角色</h3><button data-modal-close type="button">×</button></header>
+            <p class="ssfd-step-hint">第二步：选择目标角色，可搜索及多选</p>
+            <input data-role-search type="search" placeholder="搜索角色" autocomplete="off">
+            <div class="ssfd-role-list">${targets.length ? targets.map(target => `<label data-role-name="${escapeHtml(target.name.toLowerCase())}"><input data-copy-role type="checkbox" value="${escapeHtml(target.key)}" ${selectedRoleKeys.has(target.key) ? 'checked' : ''}>${escapeHtml(target.name)}</label>`).join('') : '<p class="ssfd-no-diff">暂时没有其他角色可复制。</p>'}</div>
+            <p class="ssfd-copy-count" data-copy-count></p>
+            <div class="ssfd-modal-actions"><button class="primary" data-copy-confirm type="button">确认复制</button><button data-copy-back type="button">上一步</button><button data-modal-close type="button">取消</button></div></div>`;
+
+        const updateCount = () => {
+            const count = modal.querySelector('[data-copy-count]');
+            if (count) count.textContent = `将 ${selectedFlavorIds.size} 份风味复制至 ${selectedRoleKeys.size} 个角色`;
+        };
+        modal.querySelectorAll('[data-modal-close]').forEach(button => button.addEventListener('click', close));
+        modal.querySelector('[data-copy-back]')?.addEventListener('click', drawFlavorStep);
+        modal.querySelector('[data-role-search]')?.addEventListener('input', event => {
+            const query = event.target.value.trim().toLowerCase();
+            modal.querySelectorAll('[data-role-name]').forEach(row => {
+                row.hidden = Boolean(query && !row.dataset.roleName.includes(query));
+            });
+        });
+        modal.querySelectorAll('[data-copy-role]').forEach(input => input.addEventListener('change', () => {
+            if (input.checked) selectedRoleKeys.add(input.value);
+            else selectedRoleKeys.delete(input.value);
+            updateCount();
+        }));
+        modal.querySelector('[data-copy-confirm]')?.addEventListener('click', () => {
+            if (!selectedRoleKeys.size) return toastr.warning('请至少选择一个目标角色。');
+            let copiedCount = 0;
+            let skippedCount = 0;
+            for (const key of selectedRoleKeys) {
+                const meta = targets.find(target => target.key === key) || {};
+                const targetState = normalizeCharacterState(settings().characters[key], meta);
+                settings().characters[key] = targetState;
+                for (const flavorId of selectedFlavorIds) {
+                    const flavor = findFlavor(state, flavorId);
+                    if (!flavor) continue;
+                    if (copyFlavorToCharacter(targetState, flavor)) copiedCount += 1;
+                    else skippedCount += 1;
+                }
+            }
+            persist();
+            close();
+            toastr.success(`成功复制 ${copiedCount} 份，重复跳过 ${skippedCount} 份。`, '海盐预设档案');
+        });
+        updateCount();
+    };
+
+    modal.hidden = false;
+    drawFlavorStep();
 }
 
 async function saveCurrent() {
@@ -857,6 +951,7 @@ function bindPanel(root) {
     root.querySelector('[data-back]')?.addEventListener('click', () => { root.querySelector('.ssfd-settings-sheet').hidden = true; });
     root.querySelector('[data-save]')?.addEventListener('click', saveCurrent);
     root.querySelector('[data-compare]')?.addEventListener('click', openComparisonModal);
+    root.querySelector('[data-copy-open]')?.addEventListener('click', openCopyModal);
     root.querySelector('[data-restore-draft]')?.addEventListener('click', restoreDraft);
     root.querySelector('[data-preset-filter]')?.addEventListener('change', event => {
         ssfdPresetFilter = event.target.value;
@@ -896,7 +991,6 @@ function bindPanel(root) {
             persist();
             renderPanel();
         }
-        if (action === 'copy') openCopyModal(flavor);
         if (action === 'edit') {
             const result = await showModal({ title: '编辑风味', value: flavor.name, placeholder: '风味名称', note: flavor.note || '', actions: [{ value: 'edit', label: '保存修改', primary: true }] });
             if (result?.text) {
