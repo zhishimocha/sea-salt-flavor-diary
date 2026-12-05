@@ -762,36 +762,33 @@ body > #ssfd-root {
 #ssfd-root[data-theme="night"] .ssfd-window {
     background-color: #082a23 !important;
     background-image:
-        linear-gradient(
-            45deg,
-            transparent calc(50% - 0.7px),
-            #bfa36b2e calc(50% - 0.7px),
-            #bfa36b2e calc(50% + 0.7px),
-            transparent calc(50% + 0.7px)
-        ),
-        linear-gradient(
-            -45deg,
-            transparent calc(50% - 0.7px),
-            #bfa36b2e calc(50% - 0.7px),
-            #bfa36b2e calc(50% + 0.7px),
-            transparent calc(50% + 0.7px)
-        ),
         repeating-conic-gradient(
             from 45deg,
             #173f32 0% 25%,
             #0b3028 0% 50%
         ) !important;
-    background-size:
-        68px 68px,
-        68px 68px,
-        68px 68px !important;
-    /* The argyle checks radiate from the tile origin. Offset the two gold
-       diagonals by half a tile so they cross through each diamond instead
-       of disappearing into its edges. */
-    background-position: 34px 0, 34px 0, 0 0 !important;
+    background-size: 68px 68px !important;
+    background-position: 0 0 !important;
     border: 1px solid #a89060 !important;
     border-radius: 22px !important;
     box-shadow: 0 15px 45px #0008 !important;
+}
+
+/* 只将棋盘格上方的交叉斜线虚线化；底层菱形色块保持不变。 */
+#ssfd-root[data-theme="night"] .ssfd-window::before {
+    content: "";
+    position: absolute;
+    z-index: 0;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image:
+        linear-gradient(45deg, transparent calc(50% - 0.7px), #bfa36b2e calc(50% - 0.7px), #bfa36b2e calc(50% + 0.7px), transparent calc(50% + 0.7px)),
+        linear-gradient(-45deg, transparent calc(50% - 0.7px), #bfa36b2e calc(50% - 0.7px), #bfa36b2e calc(50% + 0.7px), transparent calc(50% + 0.7px));
+    background-size: 68px 68px, 68px 68px;
+    background-position: 34px 0, 34px 0;
+    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 14px);
+    mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 14px);
 }
 
 #ssfd-root[data-theme="night"] .ssfd-window::after {
@@ -1130,4 +1127,139 @@ body > #ssfd-root {
     margin-left: auto;
     margin-right: auto;
     text-align: center;
+}
+
+/* V1.1.0: 对比、备注与跨角色复制 */
+#ssfd-root .ssfd-preset-filter-wrap {
+    align-items: center;
+    gap: 7px;
+}
+
+#ssfd-root .ssfd-preset-filter {
+    width: min(220px, 62%);
+}
+
+#ssfd-root .ssfd-compare-entry {
+    min-height: 38px;
+    padding: 7px 10px;
+    color: var(--ssfd-brown);
+    background: var(--ssfd-card-2);
+    border: 1px solid var(--ssfd-line);
+    border-radius: 11px;
+    white-space: nowrap;
+    font: 750 12px/1.2 var(--ssfd-font);
+    cursor: pointer;
+}
+
+#ssfd-root .ssfd-chip-copy {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+#ssfd-root .ssfd-chip-note {
+    display: block;
+    width: 100%;
+    margin-top: 2px;
+    overflow: hidden;
+    color: var(--ssfd-muted);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 10px;
+    font-weight: 500;
+}
+
+#ssfd-root .ssfd-modal-card textarea {
+    display: block;
+    width: 100%;
+    min-height: 84px;
+    max-height: 160px;
+    margin: 0 auto 13px;
+    padding: 10px 12px;
+    resize: vertical;
+    color: var(--ssfd-brown);
+    background: var(--ssfd-card-2);
+    border: 1px solid var(--ssfd-line);
+    border-radius: 12px;
+    outline: none;
+    font: 500 13px/1.55 var(--ssfd-font);
+}
+
+#ssfd-root .ssfd-modal-card textarea:focus,
+#ssfd-root .ssfd-modal-card select:focus {
+    border-color: var(--ssfd-blue-strong);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--ssfd-blue) 18%, transparent);
+}
+
+#ssfd-root .ssfd-compare-modal,
+#ssfd-root .ssfd-copy-modal {
+    width: min(390px, calc(100% - 24px));
+    max-height: min(690px, calc(100dvh - 32px));
+    overflow-y: auto;
+    text-align: left;
+}
+
+#ssfd-root .ssfd-compare-modal > header,
+#ssfd-root .ssfd-copy-modal > header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+}
+
+#ssfd-root .ssfd-compare-modal > header h3,
+#ssfd-root .ssfd-copy-modal > header h3 { margin: 0; }
+#ssfd-root .ssfd-compare-modal > header button,
+#ssfd-root .ssfd-copy-modal > header button { width: 32px; min-width: 32px; padding: 4px; }
+
+#ssfd-root .ssfd-compare-modal > label {
+    display: grid;
+    grid-template-columns: 74px minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+    margin: 8px 0;
+    color: var(--ssfd-muted);
+    font-size: 12px;
+}
+
+#ssfd-root .ssfd-compare-modal select {
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    color: var(--ssfd-brown);
+    background: var(--ssfd-card-2);
+    border: 1px solid var(--ssfd-line);
+    border-radius: 10px;
+}
+
+#ssfd-root .ssfd-diff-list { display: grid; gap: 10px; margin-top: 14px; }
+#ssfd-root .ssfd-diff-card { padding: 12px; background: var(--ssfd-card-2); border: 1px solid var(--ssfd-line); border-radius: 14px; }
+#ssfd-root .ssfd-diff-card h4 { margin: 0; color: var(--ssfd-brown); font-size: 15px; }
+#ssfd-root .ssfd-diff-card > p { margin: 3px 0 10px; color: var(--ssfd-muted); font-size: 11px; }
+#ssfd-root .ssfd-diff-group + .ssfd-diff-group { margin-top: 9px; }
+#ssfd-root .ssfd-diff-group h5 { margin: 0 0 5px; color: var(--ssfd-muted); font-size: 11px; }
+#ssfd-root .ssfd-prompt-diff-group { margin: 6px 0; overflow: hidden; border: 1px solid var(--ssfd-line); border-radius: 11px; background: var(--ssfd-card); }
+#ssfd-root .ssfd-prompt-diff-group summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; color: var(--ssfd-brown); cursor: pointer; font-size: 12px; font-weight: 750; list-style-position: inside; }
+#ssfd-root .ssfd-prompt-diff-group summary b { flex-shrink: 0; color: var(--ssfd-muted); font-size: 10px; font-weight: 650; }
+#ssfd-root .ssfd-prompt-diff-group > div { display: grid; gap: 5px; padding: 0 8px 8px; }
+#ssfd-root .ssfd-diff-row { display: grid; grid-template-columns: 55px minmax(0, 1fr); gap: 5px; padding: 6px 8px; border-radius: 9px; font-size: 12px; line-height: 1.45; }
+#ssfd-root .ssfd-diff-row + .ssfd-diff-row { margin-top: 5px; }
+#ssfd-root .ssfd-diff-row.is-more { color: #34644d; background: #dcefe3; }
+#ssfd-root .ssfd-diff-row.is-less { color: #8a4b4b; background: #f3dddd; }
+#ssfd-root[data-theme="night"] .ssfd-diff-row.is-more { color: #d7efdf; background: #28523e; }
+#ssfd-root[data-theme="night"] .ssfd-diff-row.is-less { color: #f1d9d5; background: #633f3c; }
+#ssfd-root .ssfd-no-diff { margin: 10px 0; color: var(--ssfd-muted); text-align: center; font-size: 12px; }
+
+#ssfd-root .ssfd-copy-modal > input[type="search"] { text-align: left; }
+#ssfd-root .ssfd-role-list { display: grid; gap: 6px; max-height: 320px; margin: 10px 0 14px; overflow-y: auto; }
+#ssfd-root .ssfd-role-list label { display: flex; align-items: center; gap: 9px; padding: 9px 10px; color: var(--ssfd-brown); background: var(--ssfd-card-2); border: 1px solid var(--ssfd-line); border-radius: 10px; font-size: 13px; }
+#ssfd-root .ssfd-role-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--ssfd-blue-strong); }
+#ssfd-root .ssfd-modal-actions { display: grid; gap: 7px; }
+
+@media (max-width: 360px) {
+    #ssfd-root .ssfd-preset-filter-wrap { flex-wrap: wrap; }
+    #ssfd-root .ssfd-preset-filter { width: 100%; }
+    #ssfd-root .ssfd-compare-entry { width: 100%; }
 }

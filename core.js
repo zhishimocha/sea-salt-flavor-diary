@@ -28,6 +28,10 @@ export function normalizeCharacterState(raw = {}, meta = {}) {
     value.defaultFlavorId = value.defaultFlavorId || null;
     value.activeFlavorId = value.activeFlavorId || null;
     value.flavors = Array.isArray(value.flavors) ? value.flavors : [];
+    value.flavors.forEach(flavor => {
+        if (!flavor || typeof flavor !== 'object') return;
+        flavor.note = typeof flavor.note === 'string' ? flavor.note : '';
+    });
     value.draft = value.draft && value.draft.snapshot ? value.draft : null;
     return value;
 }
@@ -137,24 +141,151 @@ export function reorderVisibleFlavors(flavors = [], orderedVisibleIds = []) {
     return flavors.map(flavor => visibleIds.has(flavor.id) ? ordered[index++] : flavor);
 }
 
-export function upsertFlavor(characterState, { id = null, name, snapshot }) {
+export function upsertFlavor(characterState, { id = null, name, snapshot, note }) {
     const now = new Date().toISOString();
     const existing = id ? findFlavor(characterState, id) : null;
     if (existing) {
         existing.name = name || existing.name;
         existing.snapshot = clone(snapshot);
+        if (note !== undefined) existing.note = String(note || '');
         existing.updatedAt = now;
         return existing;
     }
     const flavor = {
         id: makeId(),
         name: name?.trim() || '未命名风味',
+        note: String(note || ''),
         snapshot: clone(snapshot),
         createdAt: now,
         updatedAt: now,
     };
     characterState.flavors.push(flavor);
     return flavor;
+}
+
+export function compareSwitchItemDetails(referenceItems = [], targetItems = []) {
+    const more = [];
+    const less = [];
+    const targets = (targetItems || []).map((item, index) => ({ ...item, matched: false, compareOrder: index }));
+    for (const [referenceIndex, reference] of (referenceItems || []).entries()) {
+        let target = targets.find(item => !item.matched && reference?.id && String(item?.id || '') === String(reference.id));
+        if (!target) target = targets.find(item => !item.matched && reference?.name && String(item?.name || '') === String(reference.name));
+        if (target) target.matched = true;
+        const before = Boolean(reference?.enabled);
+        const after = Boolean(target?.enabled);
+        if (before === after) continue;
+        const item = {
+            id: String(target?.id || reference?.id || ''),
+            name: String(target?.name || reference?.name || target?.id || reference?.id || '未命名条目'),
+            order: target?.compareOrder ?? referenceIndex,
+        };
+        (after ? more : less).push(item);
+    }
+    for (const target of targets.filter(item => !item.matched && item.enabled)) {
+        more.push({
+            id: String(target.id || ''),
+            name: String(target.name || target.id || '未命名条目'),
+            order: target.compareOrder,
+        });
+    }
+    return { more, less };
+}
+
+export function compareSwitchItems(referenceItems = [], targetItems = []) {
+    const details = compareSwitchItemDetails(referenceItems, targetItems);
+    return {
+        more: details.more.map(item => item.name),
+        less: details.less.map(item => item.name),
+    };
+}
+
+export function compareFlavorSwitches(referenceFlavor, targetFlavor) {
+    const reference = referenceFlavor?.snapshot || {};
+    const target = targetFlavor?.snapshot || {};
+    const regexGroups = [
+        ['global', '全局正则'],
+        ['scoped', '角色正则'],
+        ['preset', '预设正则'],
+    ];
+    const regex = regexGroups.map(([key, label]) => ({
+        key,
+        label,
+        ...compareSwitchItems(reference?.regex?.[key]?.items, target?.regex?.[key]?.items),
+    })).filter(group => group.more.length || group.less.length);
+    const promptEntries = compareSwitchItemDetails(reference.prompts, target.prompts);
+    return {
+        prompts: {
+            more: promptEntries.more.map(item => item.name),
+            less: promptEntries.less.map(item => item.name),
+            entries: promptEntries,
+        },
+        regex,
+    };
+}
+
+export function normalizePresetPromptGroups(raw) {
+    if (!raw || typeof raw !== 'object' || !Array.isArray(raw.groups) || !raw.prompts || typeof raw.prompts !== 'object') return null;
+    const seen = new Set();
+    const groups = raw.groups
+        .filter(group => group && typeof group === 'object' && group.id)
+        .map((group, index) => ({
+            id: String(group.id),
+            name: String(group.name || '未命名分组'),
+            order: Number.isFinite(Number(group.order)) ? Number(group.order) : index,
+        }))
+        .sort((left, right) => left.order - right.order)
+        .filter(group => {
+            if (seen.has(group.id)) return false;
+            seen.add(group.id);
+            return true;
+        });
+    if (!groups.length) return null;
+    const validIds = new Set(groups.map(group => group.id));
+    const prompts = {};
+    for (const [promptId, meta] of Object.entries(raw.prompts)) {
+        const groupId = String(meta?.groupId || '');
+        if (promptId && validIds.has(groupId)) prompts[String(promptId)] = groupId;
+    }
+    return Object.keys(prompts).length ? { groups, prompts } : null;
+}
+
+export function arrangePromptDifferences(diff, rawGroups) {
+    const grouping = normalizePresetPromptGroups(rawGroups);
+    if (!grouping) return null;
+    const buckets = new Map(grouping.groups.map(group => [group.id, []]));
+    const ungrouped = [];
+    const add = (kind, item) => {
+        const entry = { kind, id: String(item?.id || ''), name: String(item?.name || '未命名条目'), order: Number(item?.order) || 0 };
+        const groupId = grouping.prompts[entry.id];
+        if (groupId && buckets.has(groupId)) buckets.get(groupId).push(entry);
+        else ungrouped.push(entry);
+    };
+    for (const item of diff?.entries?.more || []) add('more', item);
+    for (const item of diff?.entries?.less || []) add('less', item);
+    const blocks = [];
+    for (const group of grouping.groups) {
+        const items = (buckets.get(group.id) || []).sort((left, right) => left.order - right.order);
+        if (items.length >= 2) blocks.push({ type: 'group', id: group.id, name: group.name, count: items.length, items });
+        else if (items.length === 1) blocks.push({ type: 'item', ...items[0] });
+    }
+    blocks.push(...ungrouped.sort((left, right) => left.order - right.order).map(item => ({ type: 'item', ...item })));
+    return blocks;
+}
+
+export function copyFlavorToCharacter(targetState, flavor) {
+    if (!targetState || !flavor) return null;
+    targetState.flavors = Array.isArray(targetState.flavors) ? targetState.flavors : [];
+    const now = new Date().toISOString();
+    const copied = {
+        id: makeId(),
+        name: String(flavor.name || '未命名风味'),
+        note: String(flavor.note || ''),
+        snapshot: clone(flavor.snapshot),
+        createdAt: now,
+        updatedAt: now,
+    };
+    targetState.flavors.push(copied);
+    return copied;
 }
 
 export function exportData(settings) {
