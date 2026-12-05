@@ -1256,12 +1256,10 @@ body > #ssfd-root {
 
 #ssfd-root .ssfd-copy-modal > input[type="search"] { text-align: left; }
 #ssfd-root .ssfd-role-list { display: grid; gap: 6px; max-height: 320px; margin: 10px 0 14px; overflow-y: auto; }
-#ssfd-root .ssfd-role-list label { display: flex; align-items: center; gap: 9px; padding: 9px 10px; color: var(--ssfd-brown); background: var(--ssfd-card-2); border: 1px solid var(--ssfd-line); border-radius: 10px; font-size: 13px; }
-#ssfd-root .ssfd-role-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--ssfd-blue-strong); }
 #ssfd-root .ssfd-modal-actions { display: grid; gap: 7px; }
 
 
-/* V1.2.0: 一对一对比与跨角色批量复制 */
+/* V1.2.1: 一对一对比与跨角色批量复制 */
 #ssfd-root .ssfd-diff-summary {
     margin: 12px 0 0;
     color: var(--ssfd-muted);
@@ -1303,28 +1301,54 @@ body > #ssfd-root {
     margin: 10px 0 14px;
     overflow-y: auto;
 }
-#ssfd-root .ssfd-copy-flavor-list label {
+#ssfd-root .ssfd-copy-modal .ssfd-select-row {
+    width: 100%;
+    min-height: 52px;
     display: flex;
     align-items: center;
     gap: 9px;
     padding: 9px 10px;
+    margin: 0;
+    text-align: left;
     color: var(--ssfd-brown);
     background: var(--ssfd-card-2);
     border: 1px solid var(--ssfd-line);
     border-radius: 10px;
     font-size: 13px;
+    cursor: pointer;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
 }
-#ssfd-root .ssfd-copy-flavor-list input {
-    width: 17px;
-    height: 17px;
-    margin: 0;
-    accent-color: var(--ssfd-blue-strong);
+#ssfd-root .ssfd-copy-modal .ssfd-select-row.is-selected {
+    color: var(--ssfd-brown);
+    background: color-mix(in srgb, var(--ssfd-blue-soft) 72%, var(--ssfd-card-2));
+    border-color: var(--ssfd-blue-strong);
+    box-shadow: inset 0 0 0 1px var(--ssfd-blue-strong);
 }
-#ssfd-root .ssfd-copy-flavor-list span {
+#ssfd-root .ssfd-select-mark {
+    flex: 0 0 22px;
+    width: 22px;
+    height: 22px;
+    display: grid;
+    place-items: center;
+    color: transparent;
+    background: transparent;
+    border: 2px solid var(--ssfd-line);
+    border-radius: 7px;
+    font-size: 14px;
+    font-weight: 900;
+    line-height: 1;
+}
+#ssfd-root .ssfd-select-row.is-selected .ssfd-select-mark {
+    color: #fff;
+    background: var(--ssfd-blue-strong);
+    border-color: var(--ssfd-blue-strong);
+}
+#ssfd-root .ssfd-select-copy {
     display: grid;
     min-width: 0;
 }
-#ssfd-root .ssfd-copy-flavor-list small {
+#ssfd-root .ssfd-select-copy small {
     color: var(--ssfd-muted);
     font-size: 10px;
 }
