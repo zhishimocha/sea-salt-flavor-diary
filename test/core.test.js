@@ -3,9 +3,13 @@ import assert from 'node:assert/strict';
 import {
     FILTER_CURRENT,
     FILTER_PRESET_PREFIX,
+    arrangePromptDifferences,
+    compareFlavorSwitches,
+    copyFlavorToCharacter,
     exportData,
     filterFlavors,
     importData,
+    normalizeCharacterState,
     normalizeSettings,
     presetCounts,
     reconcileItems,
@@ -110,4 +114,79 @@ test('new flavors append to the end and deleting the final preset flavor removes
     assert.equal(state.flavors.at(-1), added);
     state.flavors = state.flavors.filter(item => item.id !== added.id);
     assert.deepEqual([...presetCounts(state.flavors)], [['一', 1]]);
+});
+
+test('legacy flavors gain an empty note without losing existing data', () => {
+    const state = normalizeSettings({ characters: { old: { flavors: [{ id: 'a', name: 'A', snapshot: {} }] } } });
+    const normalized = state.characters.old;
+    // Character records are normalized lazily when opened, matching runtime behavior.
+    const opened = normalizeCharacterState(normalized);
+    assert.equal(opened.flavors[0].note, '');
+    assert.equal(opened.flavors[0].name, 'A');
+});
+
+test('switch comparison reports only more and less enabled entries, not order', () => {
+    const reference = { snapshot: {
+        prompts: [{ id: 'a', name: '白月光文风', enabled: true }, { id: 'b', name: '慢热文风', enabled: false }],
+        regex: { global: { items: [{ id: 'r', name: '身体反应 NSFW', enabled: true }] } },
+    } };
+    const target = { snapshot: {
+        prompts: [{ id: 'b', name: '慢热文风', enabled: true }, { id: 'a', name: '白月光文风', enabled: false }],
+        regex: { global: { items: [{ id: 'r', name: '身体反应 NSFW', enabled: false }] } },
+    } };
+    const result = compareFlavorSwitches(reference, target);
+    assert.deepEqual({ more: result.prompts.more, less: result.prompts.less }, { more: ['慢热文风'], less: ['白月光文风'] });
+    assert.deepEqual(result.regex[0].less, ['身体反应 NSFW']);
+});
+
+test('switch comparison falls back to names when saved item IDs change', () => {
+    const reference = { snapshot: { prompts: [{ id: 'old', name: '同一条目', enabled: true }] } };
+    const target = { snapshot: { prompts: [{ id: 'new', name: '同一条目', enabled: true }] } };
+    const result = compareFlavorSwitches(reference, target).prompts;
+    assert.deepEqual({ more: result.more, less: result.less }, { more: [], less: [] });
+});
+
+test('BaiBai prompt groups preserve group order and flatten single differences', () => {
+    const diff = {
+        entries: {
+            more: [{ id: 'b', name: 'B', order: 1 }, { id: 'c', name: 'C', order: 2 }, { id: 'x', name: 'X', order: 3 }],
+            less: [{ id: 'a', name: 'A', order: 0 }],
+        },
+    };
+    const groups = {
+        groups: [
+            { id: 'later', name: '后组', order: 2 },
+            { id: 'first', name: '先组', order: 0 },
+        ],
+        prompts: {
+            a: { groupId: 'first' },
+            b: { groupId: 'first' },
+            c: { groupId: 'later' },
+        },
+    };
+    const blocks = arrangePromptDifferences(diff, groups);
+    assert.equal(blocks[0].type, 'group');
+    assert.equal(blocks[0].name, '先组');
+    assert.equal(blocks[0].count, 2);
+    assert.deepEqual(blocks[0].items.map(item => item.name), ['A', 'B']);
+    assert.deepEqual(blocks.slice(1).map(item => [item.type, item.name]), [['item', 'C'], ['item', 'X']]);
+});
+
+test('missing or invalid BaiBai grouping safely falls back', () => {
+    const diff = { entries: { more: [{ id: 'a', name: 'A' }], less: [] } };
+    assert.equal(arrangePromptDifferences(diff, null), null);
+    assert.equal(arrangePromptDifferences(diff, { groups: [], prompts: {} }), null);
+    assert.equal(arrangePromptDifferences(diff, { groups: [{ id: 'g', name: 'G' }], prompts: { a: { groupId: 'missing' } } }), null);
+});
+
+test('cross-character copy is independent and does not inherit status', () => {
+    const source = { id: 'source', name: '少年感', note: '慢热剧情', snapshot: { prompts: [{ id: 'a', enabled: true }] } };
+    const target = { defaultFlavorId: 'kept-default', activeFlavorId: 'kept-active', flavors: [] };
+    const copied = copyFlavorToCharacter(target, source);
+    assert.notEqual(copied.id, source.id);
+    assert.deepEqual(copied.snapshot, source.snapshot);
+    copied.snapshot.prompts[0].enabled = false;
+    assert.equal(source.snapshot.prompts[0].enabled, true);
+    assert.equal(target.defaultFlavorId, 'kept-default');
+    assert.equal(target.activeFlavorId, 'kept-active');
 });

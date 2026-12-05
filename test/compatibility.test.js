@@ -16,13 +16,14 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.0.12');
+    assert.equal(manifest.version, '1.1.0');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
-test('night argyle lines cross the middle of the diamonds', () => {
+test('night argyle keeps its checks and overlays dashed crossing lines', () => {
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
-    assert.match(css, /background-position:\s*34px 0, 34px 0, 0 0 !important;/);
+    assert.match(css, /repeating-conic-gradient/);
+    assert.match(css, /\.ssfd-window::before\s*\{[^}]*background-position:\s*34px 0, 34px 0;[^}]*mask-image:\s*repeating-linear-gradient/s);
 });
 
 test('preset filter and pointer sorting are present without changing apply semantics', () => {
@@ -34,12 +35,29 @@ test('preset filter and pointer sorting are present without changing apply seman
     assert.doesNotMatch(source, /我的风味收藏/);
     assert.doesNotMatch(source, /ssfd-current-card/);
     assert.match(source, /ssfd-active-badge/);
+    assert.match(source, /ssfd-active-badge">\u4f7f\u7528\u4e2d/);
+    assert.doesNotMatch(source, /\u2b50 \u5f53\u524d\u98ce\u5473/);
     assert.doesNotMatch(source, /fa-solid fa-check/);
     assert.doesNotMatch(source, /isDefault \? '★' : '♡'/);
     assert.match(source, /pointerdown/);
     assert.match(source, /setPointerCapture/);
     assert.match(source, /reorderVisibleFlavors/);
     assert.match(source, /applyFlavor\(card\.dataset\.flavorId\)/);
+});
+
+test('comparison, notes and character copy stay isolated from apply flow', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    assert.match(source, /data-compare/);
+    assert.match(source, /compareFlavorSwitches/);
+    assert.match(source, /data-note/);
+    assert.match(source, /openCopyModal/);
+    assert.match(source, /copyFlavorToCharacter/);
+    assert.match(source, /presetPromptGroups/);
+    assert.match(source, /getCompletionPresetByName/);
+    assert.match(source, /arrangePromptDifferences/);
+    assert.doesNotMatch(source, /ST-BaiBai-Tools|from ['"].*baibai/i);
+    const comparisonBody = source.slice(source.indexOf('function openComparisonModal'), source.indexOf('function copyTargets'));
+    assert.doesNotMatch(comparisonBody, /applySnapshot\(/);
 });
 
 test('mobile spacing and save modal stay centered', () => {
