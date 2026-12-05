@@ -1259,7 +1259,7 @@ body > #ssfd-root {
 #ssfd-root .ssfd-modal-actions { display: grid; gap: 7px; }
 
 
-/* V1.2.1: 一对一对比与跨角色批量复制 */
+/* V1.2.2: 一对一对比与跨角色批量复制 */
 #ssfd-root .ssfd-diff-summary {
     margin: 12px 0 0;
     color: var(--ssfd-muted);
@@ -1331,16 +1331,11 @@ body > #ssfd-root {
     height: 22px;
     display: grid;
     place-items: center;
-    color: transparent;
     background: transparent;
     border: 2px solid var(--ssfd-line);
     border-radius: 7px;
-    font-size: 14px;
-    font-weight: 900;
-    line-height: 1;
 }
 #ssfd-root .ssfd-select-row.is-selected .ssfd-select-mark {
-    color: #fff;
     background: var(--ssfd-blue-strong);
     border-color: var(--ssfd-blue-strong);
 }
@@ -1357,4 +1352,28 @@ body > #ssfd-root {
     color: var(--ssfd-muted);
     text-align: center;
     font-size: 11px;
+}
+
+#ssfd-root .ssfd-copy-modal.is-role-step {
+    width: min(430px, calc(100% - 16px));
+    height: min(760px, calc(100% - 16px));
+    max-height: calc(100% - 16px);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+#ssfd-root .ssfd-copy-modal.is-role-step > header,
+#ssfd-root .ssfd-copy-modal.is-role-step > .ssfd-step-hint,
+#ssfd-root .ssfd-copy-modal.is-role-step > input[type="search"],
+#ssfd-root .ssfd-copy-modal.is-role-step > .ssfd-copy-count,
+#ssfd-root .ssfd-copy-modal.is-role-step > .ssfd-modal-actions {
+    flex: 0 0 auto;
+}
+#ssfd-root .ssfd-copy-modal.is-role-step .ssfd-role-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
 }
