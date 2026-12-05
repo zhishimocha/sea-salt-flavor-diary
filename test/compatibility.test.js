@@ -16,14 +16,14 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.1.0');
+    assert.equal(manifest.version, '1.1.1');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
 test('night argyle keeps its checks and overlays dashed crossing lines', () => {
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
     assert.match(css, /repeating-conic-gradient/);
-    assert.match(css, /\.ssfd-window::before\s*\{[^}]*background-position:\s*34px 0, 34px 0;[^}]*mask-image:\s*repeating-linear-gradient/s);
+    assert.match(css, /\.ssfd-window::before\s*\{[^}]*background-position:\s*34px 0, 34px 0;[^}]*mask-image:\s*repeating-linear-gradient\(90deg, #000 0 8px, transparent 8px 11px\)/s);
 });
 
 test('preset filter and pointer sorting are present without changing apply semantics', () => {
@@ -58,6 +58,19 @@ test('comparison, notes and character copy stay isolated from apply flow', () =>
     assert.doesNotMatch(source, /ST-BaiBai-Tools|from ['"].*baibai/i);
     const comparisonBody = source.slice(source.indexOf('function openComparisonModal'), source.indexOf('function copyTargets'));
     assert.doesNotMatch(comparisonBody, /applySnapshot\(/);
+});
+
+test('comparison entry shares one row with the preset filter and stays on the left', () => {
+    const source = fs.readFileSync(path.join(root, 'index.js'), 'utf8');
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    const markup = source.slice(source.indexOf('function presetFilterMarkup'), source.indexOf('function savedCards'));
+    assert.ok(markup.indexOf('data-compare') < markup.indexOf('data-preset-filter'));
+    assert.match(css, /\.ssfd-preset-filter-wrap\s*\{[^}]*display:\s*grid;[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 2fr\);/s);
+});
+
+test('comparison modal is touch-scrollable within the compact parent window', () => {
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    assert.match(css, /\.ssfd-compare-modal,[\s\S]*?max-height:\s*calc\(100% - 24px\);[\s\S]*?overflow-y:\s*auto;[\s\S]*?touch-action:\s*pan-y;/);
 });
 
 test('mobile spacing and save modal stay centered', () => {
