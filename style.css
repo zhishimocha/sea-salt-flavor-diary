@@ -1142,7 +1142,7 @@ body > #ssfd-root {
     min-width: 0;
 }
 
-#ssfd-root .ssfd-compare-entry {
+#ssfd-root .ssfd-copy-entry {
     width: 100%;
     min-width: 0;
     min-height: 38px;
@@ -1252,12 +1252,6 @@ body > #ssfd-root {
 #ssfd-root .ssfd-prompt-diff-group summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; color: var(--ssfd-brown); cursor: pointer; font-size: 12px; font-weight: 750; list-style-position: inside; }
 #ssfd-root .ssfd-prompt-diff-group summary b { flex-shrink: 0; color: var(--ssfd-muted); font-size: 10px; font-weight: 650; }
 #ssfd-root .ssfd-prompt-diff-group > div { display: grid; gap: 5px; padding: 0 8px 8px; }
-#ssfd-root .ssfd-diff-row { display: grid; grid-template-columns: 55px minmax(0, 1fr); gap: 5px; padding: 6px 8px; border-radius: 9px; font-size: 12px; line-height: 1.45; }
-#ssfd-root .ssfd-diff-row + .ssfd-diff-row { margin-top: 5px; }
-#ssfd-root .ssfd-diff-row.is-more { color: #34644d; background: #dcefe3; }
-#ssfd-root .ssfd-diff-row.is-less { color: #8a4b4b; background: #f3dddd; }
-#ssfd-root[data-theme="night"] .ssfd-diff-row.is-more { color: #d7efdf; background: #28523e; }
-#ssfd-root[data-theme="night"] .ssfd-diff-row.is-less { color: #f1d9d5; background: #633f3c; }
 #ssfd-root .ssfd-no-diff { margin: 10px 0; color: var(--ssfd-muted); text-align: center; font-size: 12px; }
 
 #ssfd-root .ssfd-copy-modal > input[type="search"] { text-align: left; }
@@ -1265,3 +1259,78 @@ body > #ssfd-root {
 #ssfd-root .ssfd-role-list label { display: flex; align-items: center; gap: 9px; padding: 9px 10px; color: var(--ssfd-brown); background: var(--ssfd-card-2); border: 1px solid var(--ssfd-line); border-radius: 10px; font-size: 13px; }
 #ssfd-root .ssfd-role-list input { width: 17px; height: 17px; margin: 0; accent-color: var(--ssfd-blue-strong); }
 #ssfd-root .ssfd-modal-actions { display: grid; gap: 7px; }
+
+
+/* V1.2.0: 一对一对比与跨角色批量复制 */
+#ssfd-root .ssfd-diff-summary {
+    margin: 12px 0 0;
+    color: var(--ssfd-muted);
+    text-align: center;
+    font-size: 12px;
+}
+#ssfd-root .ssfd-diff-card-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+#ssfd-root .ssfd-diff-card-title b {
+    flex-shrink: 0;
+    color: var(--ssfd-muted);
+    font-size: 11px;
+    font-weight: 650;
+}
+#ssfd-root .ssfd-unique-item {
+    padding: 7px 9px;
+    color: var(--ssfd-brown);
+    background: var(--ssfd-card);
+    border: 1px solid var(--ssfd-line);
+    border-radius: 9px;
+    font-size: 12px;
+    line-height: 1.45;
+}
+#ssfd-root .ssfd-unique-item + .ssfd-unique-item { margin-top: 5px; }
+#ssfd-root .ssfd-step-hint {
+    margin: 0 0 10px;
+    color: var(--ssfd-muted);
+    font-size: 12px;
+}
+#ssfd-root .ssfd-copy-flavor-list {
+    display: grid;
+    gap: 6px;
+    max-height: 320px;
+    margin: 10px 0 14px;
+    overflow-y: auto;
+}
+#ssfd-root .ssfd-copy-flavor-list label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 9px 10px;
+    color: var(--ssfd-brown);
+    background: var(--ssfd-card-2);
+    border: 1px solid var(--ssfd-line);
+    border-radius: 10px;
+    font-size: 13px;
+}
+#ssfd-root .ssfd-copy-flavor-list input {
+    width: 17px;
+    height: 17px;
+    margin: 0;
+    accent-color: var(--ssfd-blue-strong);
+}
+#ssfd-root .ssfd-copy-flavor-list span {
+    display: grid;
+    min-width: 0;
+}
+#ssfd-root .ssfd-copy-flavor-list small {
+    color: var(--ssfd-muted);
+    font-size: 10px;
+}
+#ssfd-root .ssfd-copy-count {
+    margin: 2px 0 10px;
+    color: var(--ssfd-muted);
+    text-align: center;
+    font-size: 11px;
+}

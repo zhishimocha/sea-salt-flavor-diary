@@ -275,10 +275,18 @@ export function arrangePromptDifferences(diff, rawGroups) {
 export function copyFlavorToCharacter(targetState, flavor) {
     if (!targetState || !flavor) return null;
     targetState.flavors = Array.isArray(targetState.flavors) ? targetState.flavors : [];
+    const name = String(flavor.name || '未命名风味');
+    const fingerprint = snapshotFingerprint(flavor.snapshot);
+    const duplicate = targetState.flavors.some(existing =>
+        String(existing?.name || '未命名风味') === name
+        && snapshotFingerprint(existing?.snapshot) === fingerprint
+    );
+    if (duplicate) return null;
+
     const now = new Date().toISOString();
     const copied = {
         id: makeId(),
-        name: String(flavor.name || '未命名风味'),
+        name,
         note: String(flavor.note || ''),
         snapshot: clone(flavor.snapshot),
         createdAt: now,
