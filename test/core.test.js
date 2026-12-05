@@ -190,3 +190,41 @@ test('cross-character copy is independent and does not inherit status', () => {
     assert.equal(target.defaultFlavorId, 'kept-default');
     assert.equal(target.activeFlavorId, 'kept-active');
 });
+
+
+test('cross-character copy skips only same-name same-configuration duplicates', () => {
+    const original = {
+        id: 'source',
+        name: '少年感',
+        note: '原备注',
+        snapshot: {
+            presetName: '预设一',
+            prompts: [{ id: 'a', enabled: true }, { id: 'b', enabled: false }],
+            regex: { global: { items: [{ id: 'r', enabled: true }] } },
+            capturedAt: '2026-01-01T00:00:00.000Z',
+        },
+    };
+    const target = { flavors: [{
+        id: 'existing',
+        name: '少年感',
+        note: '不同备注',
+        snapshot: {
+            presetName: '预设一',
+            prompts: [{ id: 'a', enabled: true }, { id: 'b', enabled: false }],
+            regex: { global: { items: [{ id: 'r', enabled: true }] } },
+            capturedAt: '2026-02-01T00:00:00.000Z',
+        },
+    }] };
+
+    assert.equal(copyFlavorToCharacter(target, original), null);
+    assert.equal(target.flavors.length, 1);
+
+    const sameNameDifferentConfig = structuredClone(original);
+    sameNameDifferentConfig.snapshot.prompts[0].enabled = false;
+    assert.ok(copyFlavorToCharacter(target, sameNameDifferentConfig));
+
+    const differentNameSameConfig = structuredClone(original);
+    differentNameSameConfig.name = '少年感二';
+    assert.ok(copyFlavorToCharacter(target, differentNameSameConfig));
+    assert.equal(target.flavors.length, 3);
+});
