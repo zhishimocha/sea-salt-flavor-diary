@@ -16,14 +16,14 @@ test('manifest is installable by SillyTavern 1.16', () => {
     assert.equal(manifest.js, 'index.js');
     assert.equal(manifest.css, 'style.css');
     assert.equal(manifest.minimum_client_version, '1.16.0');
-    assert.equal(manifest.version, '1.2.2');
+    assert.equal(manifest.version, '1.2.3');
     assert.equal(manifest.display_name, '海盐预设档案');
 });
 
 test('night argyle keeps its checks and overlays dashed crossing lines', () => {
     const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
     assert.match(css, /repeating-conic-gradient/);
-    assert.match(css, /\.ssfd-window::before\s*\{[^}]*background-position:\s*34px 0, 34px 0;[^}]*mask-image:\s*repeating-linear-gradient\(90deg, #000 0 8px, transparent 8px 11px\)/s);
+    assert.match(css, /\.ssfd-window::before\s*\{[^}]*#bfa36b26[^}]*background-position:\s*34px 0, 34px 0;[^}]*mask-image:\s*repeating-linear-gradient\(90deg, #000 0 6px, transparent 6px 8px\)/s);
 });
 
 test('preset filter and pointer sorting are present without changing apply semantics', () => {
@@ -78,6 +78,7 @@ test('role selection keeps controls visible while only the role list scrolls', (
     assert.match(source, /ssfd-copy-modal is-role-step/);
     assert.match(css, /\.ssfd-copy-modal\.is-role-step\s*\{[^}]*display:\s*flex;[^}]*flex-direction:\s*column;[^}]*overflow:\s*hidden;/s);
     assert.match(css, /\.ssfd-copy-modal\.is-role-step \.ssfd-role-list\s*\{[^}]*flex:\s*1 1 auto;[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;/s);
+    assert.match(css, /\.ssfd-copy-modal\.is-role-step \.ssfd-role-list\s*\{[^}]*align-content:\s*start;[^}]*grid-auto-rows:\s*max-content;/s);
 });
 
 test('comparison entry shares one row with the preset filter and stays on the left', () => {
