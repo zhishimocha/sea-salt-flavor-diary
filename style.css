@@ -783,12 +783,12 @@ body > #ssfd-root {
     border-radius: inherit;
     pointer-events: none;
     background-image:
-        linear-gradient(45deg, transparent calc(50% - 0.7px), #bfa36b2e calc(50% - 0.7px), #bfa36b2e calc(50% + 0.7px), transparent calc(50% + 0.7px)),
-        linear-gradient(-45deg, transparent calc(50% - 0.7px), #bfa36b2e calc(50% - 0.7px), #bfa36b2e calc(50% + 0.7px), transparent calc(50% + 0.7px));
+        linear-gradient(45deg, transparent calc(50% - 0.6px), #bfa36b26 calc(50% - 0.6px), #bfa36b26 calc(50% + 0.6px), transparent calc(50% + 0.6px)),
+        linear-gradient(-45deg, transparent calc(50% - 0.6px), #bfa36b26 calc(50% - 0.6px), #bfa36b26 calc(50% + 0.6px), transparent calc(50% + 0.6px));
     background-size: 68px 68px, 68px 68px;
     background-position: 34px 0, 34px 0;
-    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px);
-    mask-image: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 11px);
+    -webkit-mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+    mask-image: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
 }
 
 #ssfd-root[data-theme="night"] .ssfd-window::after {
@@ -1259,7 +1259,7 @@ body > #ssfd-root {
 #ssfd-root .ssfd-modal-actions { display: grid; gap: 7px; }
 
 
-/* V1.2.2: 一对一对比与跨角色批量复制 */
+/* V1.2.3: 一对一对比与跨角色批量复制 */
 #ssfd-root .ssfd-diff-summary {
     margin: 12px 0 0;
     color: var(--ssfd-muted);
@@ -1373,6 +1373,8 @@ body > #ssfd-root {
     flex: 1 1 auto;
     min-height: 0;
     max-height: none;
+    align-content: start;
+    grid-auto-rows: max-content;
     overflow-y: auto;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
