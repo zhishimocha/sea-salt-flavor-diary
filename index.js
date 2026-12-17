@@ -46,7 +46,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.2.8';
+const VERSION = '1.2.9';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -519,7 +519,9 @@ function showModal({ title, value = '', placeholder = '', note = null, notePlace
         const input = modal.querySelector('input');
         input?.focus();
         input?.select();
-        modal.querySelectorAll('[data-choice]').forEach(button => button.addEventListener('click', () => {
+        modal.querySelectorAll('[data-choice]').forEach(button => button.addEventListener('click', event => {
+            event.preventDefault();
+            event.stopPropagation();
             const choice = button.dataset.choice;
             const text = input?.value?.trim() || '';
             const noteText = modal.querySelector('[data-note]')?.value?.trim() || '';
@@ -744,52 +746,93 @@ function openCopyModal() {
     drawFlavorStep();
 }
 
-async function saveCurrent() {
+let saveCurrentPending = false;
+
+async function saveCurrent(event) {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
+    if (saveCurrentPending || applying) return;
     const state = characterState();
     if (!state) return;
+    saveCurrentPending = true;
     const owner = characterKey();
     const snapshot = captureSnapshot();
     const current = activeFlavor(state);
-    let flavor;
-    if (current) {
-        const targetId = current.id;
+    const liveState = () => characterKey() === owner && characterState(false) === state ? state : null;
+    try {
+        let targetId = current?.id || null;
+        let choice = 'new';
+        if (state.flavors.length) {
+            const result = await showModal({
+                title: '保存当前搭配',
+                placeholder: null,
+                actions: [
+                    { value: 'overwrite', label: current ? '覆盖保存：' + current.name : '覆盖已有风味', primary: true },
+                    { value: 'new', label: '另存新风味' },
+                ],
+            });
+            if (!result || !liveState()) return;
+            choice = result.choice;
+        }
+
+        if (choice === 'overwrite') {
+            if (!targetId) {
+                const result = await showModal({
+                    title: '选择要覆盖的风味',
+                    placeholder: null,
+                    actions: state.flavors.map((f, i) => ({
+                        value: 'target:' + f.id,
+                        label: (i + 1) + '. ' + f.name + ' · ' + (f.snapshot?.presetName || '历史配置'),
+                    })),
+                });
+                if (!result || !liveState() || !result.choice.startsWith('target:')) return;
+                targetId = result.choice.slice(7);
+            }
+            const target = findFlavor(state, targetId);
+            if (!target || !liveState()) return toastr.warning('原风味不存在，未保存。');
+            const beforeCount = state.flavors.length;
+            const result = await showModal({
+                title: '覆盖「' + target.name + '」？',
+                placeholder: null,
+                actions: [{ value: 'confirm-overwrite', label: '确认覆盖', primary: true }],
+            });
+            if (result?.choice !== 'confirm-overwrite' || !liveState()) return;
+            const existing = findFlavor(state, targetId);
+            if (!existing || state.flavors.length !== beforeCount) return toastr.warning('档案已变化，请重新保存。');
+            existing.snapshot = clone(snapshot);
+            existing.updatedAt = new Date().toISOString();
+            state.activeFlavorId = existing.id;
+            state.draft = null;
+            lastObservedFingerprint = snapshotFingerprint(snapshot);
+            persist();
+            renderPanel();
+            toastr.success('已覆盖原风味，档案仍为 ' + beforeCount + ' 份。', '海盐预设档案 V' + VERSION);
+            return;
+        }
+        if (choice !== 'new') return;
         const result = await showModal({
-            title: `保存「${current.name}」的改动`,
-            value: current.name,
+            title: '另存新风味',
+            value: '',
             placeholder: '给新风味取个名字',
-            note: current.note || '',
-            actions: [
-                { value: 'overwrite', label: '覆盖保存', primary: true },
-                { value: 'new', label: '另存新风味' },
-            ],
+            note: current?.note || '',
+            actions: [{ value: 'confirm-new', label: '新建风味', primary: true }],
         });
-        if (!result || characterKey() !== owner) return;
-        const liveState = characterState(false);
-        if (!liveState || liveState !== state) return toastr.warning('档案已变化，请重新打开保存窗口。');
-        if (result.choice === 'overwrite') {
-            const target = findFlavor(liveState, targetId);
-            if (!target) return toastr.warning('原风味已不存在，未执行覆盖保存。');
-            target.snapshot = clone(snapshot);
-            target.updatedAt = new Date().toISOString();
-            flavor = target;
-        } else if (result.choice === 'new') {
-            flavor = upsertFlavor(liveState, { name: result.text || `${current.name} · 新`, snapshot, note: result.note });
-        } else return;
-    } else {
-        const result = await showModal({ title: '保存当前搭配', value: '', placeholder: '例如：细腻日常', note: '', actions: [{ value: 'save', label: '收进风味收藏', primary: true }] });
-        if (!result || characterKey() !== owner) return;
-        if (result.choice !== 'save') return;
+        if (result?.choice !== 'confirm-new' || !liveState()) return;
         if (!result.text) return toastr.warning('要先给这套风味取个名字。');
-        if (characterState(false) !== state) return toastr.warning('档案已变化，请重新打开保存窗口。');
-        flavor = upsertFlavor(state, { name: result.text, snapshot, note: result.note });
+        if (state.flavors.some(f => f.name === result.text && f.snapshot?.presetName === snapshot.presetName)) {
+            return toastr.warning('已有同名风味，请换个名字或使用覆盖保存。');
+        }
+        const flavor = upsertFlavor(state, { name: result.text, snapshot, note: result.note });
+        state.activeFlavorId = flavor.id;
+        state.defaultFlavorId ||= flavor.id;
+        state.draft = null;
+        lastObservedFingerprint = snapshotFingerprint(snapshot);
+        persist();
+        renderPanel();
+        toastr.success('已新建风味。', '海盐预设档案 V' + VERSION);
+    } finally {
+        saveCurrentPending = false;
     }
-    state.activeFlavorId = flavor.id;
-    state.defaultFlavorId ||= flavor.id;
-    state.draft = null;
-    lastObservedFingerprint = snapshotFingerprint(snapshot);
-    persist();
-    renderPanel();
-    toastr.success('已经收进风味收藏。', '海盐预设档案');
 }
 
 function downloadJson(data, name) {
