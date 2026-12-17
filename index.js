@@ -43,7 +43,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.2.3';
+const VERSION = '1.2.4';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -740,9 +740,13 @@ function openCopyModal() {
 
 async function saveCurrent() {
     const state = characterState();
+    if (!state) return;
+    const owner = characterKey();
     const snapshot = captureSnapshot();
     const current = activeFlavor(state);
+    let flavor;
     if (current) {
+        const targetId = current.id;
         const result = await showModal({
             title: `保存「${current.name}」的改动`,
             value: current.name,
@@ -753,19 +757,28 @@ async function saveCurrent() {
                 { value: 'new', label: '另存新风味' },
             ],
         });
-        if (!result) return;
-        const flavor = result.choice === 'overwrite'
-            ? upsertFlavor(state, { id: current.id, name: result.text || current.name, snapshot, note: result.note })
-            : upsertFlavor(state, { name: result.text || `${current.name} · 新`, snapshot, note: result.note });
-        state.activeFlavorId = flavor.id;
-        state.defaultFlavorId ||= flavor.id;
+        if (!result || characterKey() !== owner) return;
+        const liveState = characterState(false);
+        if (!liveState || liveState !== state) return toastr.warning('档案已变化，请重新打开保存窗口。');
+        if (result.choice === 'overwrite') {
+            const target = findFlavor(liveState, targetId);
+            if (!target) return toastr.warning('原风味已不存在，未执行覆盖保存。');
+            target.snapshot = clone(snapshot);
+            target.updatedAt = new Date().toISOString();
+            flavor = target;
+        } else if (result.choice === 'new') {
+            flavor = upsertFlavor(liveState, { name: result.text || `${current.name} · 新`, snapshot, note: result.note });
+        } else return;
     } else {
         const result = await showModal({ title: '保存当前搭配', value: '', placeholder: '例如：细腻日常', note: '', actions: [{ value: 'save', label: '收进风味收藏', primary: true }] });
-        if (!result?.text) return toastr.warning('要先给这套风味取个名字。');
-        const flavor = upsertFlavor(state, { name: result.text, snapshot, note: result.note });
-        state.activeFlavorId = flavor.id;
-        state.defaultFlavorId ||= flavor.id;
+        if (!result || characterKey() !== owner) return;
+        if (result.choice !== 'save') return;
+        if (!result.text) return toastr.warning('要先给这套风味取个名字。');
+        if (characterState(false) !== state) return toastr.warning('档案已变化，请重新打开保存窗口。');
+        flavor = upsertFlavor(state, { name: result.text, snapshot, note: result.note });
     }
+    state.activeFlavorId = flavor.id;
+    state.defaultFlavorId ||= flavor.id;
     state.draft = null;
     lastObservedFingerprint = snapshotFingerprint(snapshot);
     persist();
