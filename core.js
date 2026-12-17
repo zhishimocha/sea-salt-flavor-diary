@@ -17,6 +17,7 @@ export function normalizeSettings(raw = {}) {
     value.schemaVersion = SCHEMA_VERSION;
     value.theme = ['day', 'night'].includes(value.theme) ? value.theme : 'day';
     value.autoReloadAfterUpdate = value.autoReloadAfterUpdate !== false;
+    value.autoPrepareUpdate = value.autoPrepareUpdate !== false;
     value.characters = value.characters && typeof value.characters === 'object' ? value.characters : {};
     return value;
 }
