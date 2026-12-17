@@ -5,9 +5,12 @@ import {
     isGenerating,
     main_api,
     saveSettingsDebounced,
+    saveSettings,
+    getRequestHeaders,
+    isChatSaving,
     this_chid,
 } from '../../../../script.js';
-import { extension_settings } from '../../../extensions.js';
+import { extension_settings, extensionTypes } from '../../../extensions.js';
 import { getPresetManager } from '../../../preset-manager.js';
 import { oai_settings, promptManager } from '../../../openai.js';
 import {
@@ -43,7 +46,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.2.4';
+const VERSION = '1.2.5';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -57,6 +60,7 @@ let draftSaveTimer = null;
 let lastObservedFingerprint = '';
 let updateWatchPromise = null;
 let completedUpdateVersion = '';
+let updateBusy = false, updateReady = false, updateAvailable = false, updateMessage = '检查更新', updateLastCheck = 0;
 let ssfdPresetFilter = FILTER_ALL;
 let ssfdSuppressFlavorApplyUntil = 0;
 
@@ -412,6 +416,7 @@ function panelMarkup() {
         <header class="ssfd-topbar">
             <span><i class="fa-solid fa-puzzle-piece"></i> SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span>
             <div>
+                <button data-update title="版本更新" type="button"><i class="fa-solid fa-arrows-rotate"></i></button>
                 <button data-compare title="风味对比" type="button"><i class="fa-solid fa-code-compare"></i></button>
                 <button data-settings title="管理" type="button"><i class="fa-solid fa-gear"></i></button>
                 <button data-close title="关闭" type="button"><i class="fa-solid fa-xmark"></i></button>
@@ -438,7 +443,7 @@ function panelMarkup() {
                 
                 <button data-theme="day" class="${settings().theme === 'day' ? 'is-active' : ''}" type="button">海盐日间</button>
                 <button data-theme="night" class="${settings().theme === 'night' ? 'is-active' : ''}" type="button">复古墨绿</button>
-            </div><label class="ssfd-auto-reload"><input data-auto-reload type="checkbox" ${settings().autoReloadAfterUpdate ? 'checked' : ''}> 更新成功后自动刷新页面</label></section>
+            </div><label class="ssfd-auto-reload"><input data-auto-prepare type="checkbox" ${settings().autoPrepareUpdate ? 'checked' : ''}> 自动准备更新（下载后手动刷新）</label><p class="ssfd-muted" data-update-status></p></section>
             <section>
         <div class="ssfd-manage-heading">
             <label>已保存风味</label>
@@ -1004,10 +1009,13 @@ function bindPanel(root) {
         persist();
         renderPanel();
     }));
-    root.querySelector('[data-auto-reload]')?.addEventListener('change', event => {
-        settings().autoReloadAfterUpdate = event.target.checked;
+    root.querySelector('[data-update]')?.addEventListener('click', handlePreparedUpdate);
+    root.querySelector('[data-auto-prepare]')?.addEventListener('change', event => {
+        settings().autoPrepareUpdate = event.target.checked;
         persist();
+        if (event.target.checked && updateAvailable) void prepareUpdate();
     });
+    refreshUpdateControl();
     root.querySelectorAll('.ssfd-manage-row').forEach(row => row.addEventListener('click', async event => {
         const action = event.target.closest('[data-action]')?.dataset.action;
         if (!action) return;
@@ -1136,22 +1144,112 @@ function waitUntilGenerationEnds(callback) {
     eventSource.on(event_types.GENERATION_STOPPED, finish);
 }
 
-function scheduleReloadAfterUpdate(installedVersion) {
-    if (!settings().autoReloadAfterUpdate) return;
-    try {
-        if (sessionStorage.getItem(UPDATE_RELOAD_GUARD_KEY) === installedVersion) return;
-        sessionStorage.setItem(UPDATE_RELOAD_GUARD_KEY, installedVersion);
-    } catch (error) {
-        console.debug('[海盐预设档案] 无法写入刷新保护标记。', error);
+function refreshUpdateControl() {
+    const root = document.getElementById(ROOT_ID);
+    const button = root?.querySelector('[data-update]');
+    if (button) {
+        button.title = updateMessage;
+        button.setAttribute('aria-label', updateMessage);
+        const icon = button.querySelector('i');
+        if (icon) icon.className = 'fa-solid ' + (updateReady ? 'fa-check' : 'fa-arrows-rotate') + (updateBusy ? ' fa-spin' : '');
+        button.style.color = updateReady ? '#4ca879' : updateAvailable ? '#d69a45' : '';
     }
-    waitUntilGenerationEnds(() => setTimeout(() => location.reload(), 900));
+    const status = root?.querySelector('[data-update-status]');
+    if (status) status.textContent = updateMessage;
+}
+
+async function extensionRequest(action) {
+    const id = Object.keys(extensionTypes).find(x => x.split('/').pop() === EXTENSION_FOLDER);
+    if (!id) throw Error('未找到安装目录');
+    const response = await fetch('/api/extensions/' + action, {
+        method: 'POST', headers: getRequestHeaders(),
+        body: JSON.stringify({ extensionName: id.split('/').pop(), global: extensionTypes[id] === 'global' }),
+    });
+    if (!response.ok) throw Error(response.statusText);
+    return response.json();
 }
 
 function markUpdateComplete(installedVersion) {
     if (!installedVersion || completedUpdateVersion === installedVersion) return;
     completedUpdateVersion = installedVersion;
-    toastr.success(`已更新至 V${installedVersion}`, '海盐预设档案');
-    scheduleReloadAfterUpdate(installedVersion);
+    updateReady = true;
+    updateAvailable = false;
+    updateMessage = '新版已就绪，点击更新按钮刷新';
+    refreshUpdateControl();
+    toastr.success(updateMessage, '海盐预设档案');
+}
+
+async function checkPreparedUpdate(force = false) {
+    if (updateReady || updateBusy || (!force && Date.now() - updateLastCheck < 30000)) return;
+    updateLastCheck = Date.now();
+    updateBusy = true;
+    updateMessage = '正在检查更新';
+    refreshUpdateControl();
+    try {
+        const installed = await installedManifestVersion();
+        if (installedVersionChanged(VERSION, installed)) {
+            markUpdateComplete(installed);
+            return;
+        }
+        const result = await extensionRequest('version');
+        if (!result.remoteUrl || typeof result.isUpToDate !== 'boolean') throw Error('未找到可更新的仓库');
+        updateAvailable = !result.isUpToDate;
+        updateMessage = updateAvailable ? '发现新版本，点击准备更新' : '当前已是最新版本';
+    } catch (error) {
+        updateMessage = '检查更新失败，可重试';
+    } finally {
+        updateBusy = false;
+        refreshUpdateControl();
+    }
+    if (settings().autoPrepareUpdate && updateAvailable && !updateReady) void prepareUpdate();
+}
+
+async function prepareUpdate() {
+    if (updateBusy || updateReady || !updateAvailable) return;
+    updateBusy = true;
+    updateMessage = '正在下载安装，可以继续聊天';
+    refreshUpdateControl();
+    toastr.info(updateMessage, '海盐预设档案');
+    try {
+        await saveSettings();
+        const result = await extensionRequest('update');
+        if (typeof result.isUpToDate !== 'boolean' || !result.shortCommitHash) throw Error('无法确认更新结果');
+        const installed = await installedManifestVersion();
+        updateReady = true;
+        updateAvailable = false;
+        updateMessage = '新版已就绪，点击更新按钮刷新';
+        completedUpdateVersion = installed;
+        toastr.success(updateMessage, '海盐预设档案');
+    } catch (error) {
+        updateMessage = '更新失败，可再次尝试';
+        toastr.error(error.message, '海盐预设档案');
+    } finally {
+        updateBusy = false;
+        refreshUpdateControl();
+    }
+}
+
+async function handlePreparedUpdate() {
+    if (updateBusy) return toastr.info(updateMessage);
+    if (updateReady) {
+        if (isGenerating() || isChatSaving || applying) return toastr.info('请先等待生成、聊天保存或风味切换完成。');
+        if (!confirm('新版已就绪，现在刷新酒馆？')) return;
+        updateBusy = true;
+        refreshUpdateControl();
+        try {
+            await saveSettings();
+            if (isGenerating() || isChatSaving || applying) throw Error('当前仍有操作进行中，请稍后刷新');
+            location.reload();
+        } catch (error) {
+            updateBusy = false;
+            refreshUpdateControl();
+            toastr.error(error.message);
+        }
+        return;
+    }
+    if (updateAvailable) return prepareUpdate();
+    await checkPreparedUpdate(true);
+    if (!updateBusy && !updateReady) toastr.info(updateMessage);
 }
 
 function watchForNativeUpdate() {
@@ -1169,12 +1267,10 @@ function bindNativeUpdateWatcher() {
     document.addEventListener('click', event => {
         const control = event.target.closest?.('button, .menu_button, [role="button"]');
         if (!control) return;
-        const label = `${control.textContent || ''} ${control.title || ''}`.trim();
+        const label = (control.textContent || '') + ' ' + (control.title || '');
         const row = control.closest?.('.extension_block');
-        const rowName = String(row?.dataset?.name || '').replace(/^\//, '');
-        const thisPlugin = control.classList.contains('btn_update') && rowName === EXTENSION_FOLDER;
-        const bulkUpdate = /Update all|Update enabled|更新全部|更新已启用/i.test(label);
-        if (thisPlugin || bulkUpdate) watchForNativeUpdate();
+        const rowName = String(row?.dataset?.name || '').split('/').pop();
+        if ((control.classList.contains('btn_update') && rowName === EXTENSION_FOLDER) || /Update all|Update enabled|更新全部|更新已启用/i.test(label)) watchForNativeUpdate();
     }, true);
 }
 
@@ -1270,6 +1366,9 @@ function init() {
     currentCharacterKey = characterKey();
     if (currentCharacterKey) applyDefaultForCurrentCharacter().catch(console.error);
     startPolling();
+    void checkPreparedUpdate();
+    setInterval(() => { if (!document.hidden) void checkPreparedUpdate(); }, 300000);
+    window.addEventListener('online', () => void checkPreparedUpdate(true));
     console.info(`[海盐预设档案] V${VERSION} 已加载。`);
 }
 
