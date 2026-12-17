@@ -46,7 +46,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.2.6';
+const VERSION = '1.2.7';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -1170,10 +1170,10 @@ async function extensionRequest(action) {
     return response.json();
 }
 
-function showUpdateReadyNotice() {
+function showUpdateReadyNotice(installedVersion) {
     if (updateReadyNoticeShown) return;
     updateReadyNoticeShown = true;
-    toastr.success('新版已下载完成！点击海盐预设档案右上角的绿色更新按钮，即可刷新使用新版。', '海盐预设档案 · 更新就绪', {
+    toastr.success('新版已下载完成，待刷新。', `海盐预设档案 V${String(installedVersion).replace(/^[vV]/, '')}`, {
         timeOut: 12000,
         extendedTimeOut: 3000,
         closeButton: true,
@@ -1189,7 +1189,7 @@ function markUpdateComplete(installedVersion) {
     updateAvailable = false;
     updateMessage = '新版已就绪，点击更新按钮刷新';
     refreshUpdateControl();
-    showUpdateReadyNotice();
+    showUpdateReadyNotice(installedVersion);
 }
 
 async function checkPreparedUpdate(force = false) {
@@ -1232,7 +1232,7 @@ async function prepareUpdate() {
         updateAvailable = false;
         updateMessage = '新版已就绪，点击更新按钮刷新';
         completedUpdateVersion = installed;
-        showUpdateReadyNotice();
+        showUpdateReadyNotice(installed);
     } catch (error) {
         updateMessage = '更新失败，可再次尝试';
         toastr.error(error.message, '海盐预设档案');
