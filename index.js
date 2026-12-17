@@ -46,7 +46,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.3.0';
+const VERSION = '1.3.1';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -841,8 +841,30 @@ function downloadJson(data, name) {
     const anchor = document.createElement('a');
     anchor.href = url;
     anchor.download = name;
-    anchor.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    anchor.style.display = 'none';
+    document.body.appendChild(anchor);
+    try {
+        anchor.click();
+    } finally {
+        setTimeout(() => {
+            anchor.remove();
+            URL.revokeObjectURL(url);
+        }, 60000);
+    }
+}
+
+function exportBackup(event) {
+    event?.preventDefault();
+    event?.stopPropagation();
+    try {
+        const now = new Date();
+        const stamp = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+            + '_' + [now.getHours(), now.getMinutes(), now.getSeconds()].map(n => String(n).padStart(2, '0')).join('');
+        downloadJson(exportData(settings()), '海盐预设档案-' + stamp + '.json');
+        toastr.info('已请求下载备份，请查看下载目录。', '海盐预设档案');
+    } catch (error) {
+        toastr.error(error?.message || String(error), '备份导出失败');
+    }
 }
 
 function animateSortMove(list, mutate) {
@@ -1094,7 +1116,7 @@ function bindPanel(root) {
             renderPanel();
         }
     }));
-    root.querySelector('[data-export]')?.addEventListener('click', () => downloadJson(exportData(settings()), `海盐预设档案-${new Date().toISOString().slice(0, 10)}.json`));
+    root.querySelector('[data-export]')?.addEventListener('click', exportBackup);
     root.querySelector('[data-import]')?.addEventListener('click', () => root.querySelector('[data-import-file]')?.click());
     root.querySelector('[data-import-file]')?.addEventListener('change', async event => {
         const file = event.target.files?.[0];
