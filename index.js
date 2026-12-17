@@ -46,7 +46,7 @@ import {
 } from './update.js';
 
 const EXTENSION_KEY = 'seaSaltFlavorDiary';
-const VERSION = '1.2.7';
+const VERSION = '1.2.8';
 const ROOT_ID = 'ssfd-root';
 const MENU_ID = 'ssfd-menu-entry';
 const EXTENSION_FOLDER = 'sea-salt-flavor-diary';
@@ -409,13 +409,13 @@ function panelMarkup() {
     const state = characterState();
     const character = currentCharacter();
     if (!state || !character) {
-        return `<div class="ssfd-window"><header class="ssfd-topbar"><span>🧩 SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span><button data-close type="button">×</button></header><div class="ssfd-no-character">打开一个角色聊天后，就可以整理它的风味啦。</div></div>`;
+        return `<div class="ssfd-window"><header class="ssfd-topbar"><span><span class="ssfd-brand-line">🧩 SillyTavern · 插件</span><small class="ssfd-credit">discord抹茶 · 禁商</small></span><button data-close type="button">×</button></header><div class="ssfd-no-character">打开一个角色聊天后，就可以整理它的风味啦。</div></div>`;
     }
     const preset = currentPresetInfo();
     const draft = state.draft;
     return `<div class="ssfd-window">
         <header class="ssfd-topbar">
-            <span><i class="fa-solid fa-puzzle-piece"></i> SillyTavern · 插件（禁商）<small class="ssfd-credit">discord抹茶</small></span>
+            <span><span class="ssfd-brand-line"><i class="fa-solid fa-puzzle-piece"></i> SillyTavern · 插件</span><small class="ssfd-credit">discord抹茶 · 禁商</small></span>
             <div>
                 <button data-update title="版本更新" type="button"><i class="fa-solid fa-arrows-rotate"></i></button>
                 <button data-compare title="风味对比" type="button"><i class="fa-solid fa-code-compare"></i></button>
@@ -444,7 +444,7 @@ function panelMarkup() {
                 
                 <button data-theme="day" class="${settings().theme === 'day' ? 'is-active' : ''}" type="button">海盐日间</button>
                 <button data-theme="night" class="${settings().theme === 'night' ? 'is-active' : ''}" type="button">复古墨绿</button>
-            </div><label class="ssfd-auto-reload"><input data-auto-prepare type="checkbox" ${settings().autoPrepareUpdate ? 'checked' : ''}> 自动准备更新（下载后手动刷新）</label><p class="ssfd-muted" data-update-status></p></section>
+            </div><div class="ssfd-update-settings"><label class="ssfd-auto-reload"><input data-auto-prepare type="checkbox" ${settings().autoPrepareUpdate ? 'checked' : ''}><span>自动准备更新</span></label><p class="ssfd-update-status" data-update-status></p></div></section>
             <section>
         <div class="ssfd-manage-heading">
             <label>已保存风味</label>
@@ -1014,7 +1014,10 @@ function bindPanel(root) {
     root.querySelector('[data-auto-prepare]')?.addEventListener('change', event => {
         settings().autoPrepareUpdate = event.target.checked;
         persist();
-        if (event.target.checked && updateAvailable) void prepareUpdate();
+        if (event.target.checked) {
+            if (updateAvailable) void prepareUpdate();
+            else void checkPreparedUpdate(true);
+        }
     });
     refreshUpdateControl();
     root.querySelectorAll('.ssfd-manage-row').forEach(row => row.addEventListener('click', async event => {
@@ -1207,14 +1210,14 @@ async function checkPreparedUpdate(force = false) {
         const result = await extensionRequest('version');
         if (!result.remoteUrl || typeof result.isUpToDate !== 'boolean') throw Error('未找到可更新的仓库');
         updateAvailable = !result.isUpToDate;
-        updateMessage = updateAvailable ? '发现新版本，点击准备更新' : '当前已是最新版本';
+        updateMessage = updateAvailable ? (settings().autoPrepareUpdate ? '发现新版，准备下载' : '发现新版，点击下载') : '当前已是最新版本';
     } catch (error) {
         updateMessage = '检查更新失败，可重试';
     } finally {
         updateBusy = false;
         refreshUpdateControl();
     }
-    if (settings().autoPrepareUpdate && updateAvailable && !updateReady) void prepareUpdate();
+    if (settings().autoPrepareUpdate && updateAvailable && !updateReady) await prepareUpdate();
 }
 
 async function prepareUpdate() {
@@ -1246,7 +1249,6 @@ async function handlePreparedUpdate() {
     if (updateBusy) return toastr.info(updateMessage);
     if (updateReady) {
         if (isGenerating() || isChatSaving || applying) return toastr.info('请先等待生成、聊天保存或风味切换完成。');
-        if (!confirm('新版已就绪，现在刷新酒馆？')) return;
         updateBusy = true;
         refreshUpdateControl();
         try {
@@ -1380,7 +1382,8 @@ function init() {
     if (currentCharacterKey) applyDefaultForCurrentCharacter().catch(console.error);
     startPolling();
     void checkPreparedUpdate();
-    setInterval(() => { if (!document.hidden) void checkPreparedUpdate(); }, 300000);
+    setInterval(() => { if (!document.hidden) void checkPreparedUpdate(); }, 60000);
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void checkPreparedUpdate(true); });
     window.addEventListener('online', () => void checkPreparedUpdate(true));
     console.info(`[海盐预设档案] V${VERSION} 已加载。`);
 }
