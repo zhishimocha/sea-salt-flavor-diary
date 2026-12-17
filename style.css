@@ -1379,3 +1379,77 @@ body > #ssfd-root {
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
 }
+
+
+/* V1.2.8: compact mobile header and consistent update settings */
+#ssfd-root .ssfd-topbar {
+    height: 58px !important;
+    padding: 10px 15px 0 !important;
+    box-sizing: border-box !important;
+    gap: 4px !important;
+}
+#ssfd-root .ssfd-topbar > span {
+    flex: 1 1 auto !important;
+    min-width: 0 !important;
+    width: auto !important;
+    text-align: left !important;
+    line-height: 1.4 !important;
+}
+#ssfd-root .ssfd-brand-line {
+    display: block !important;
+    white-space: nowrap !important;
+    font-size: 11px !important;
+    letter-spacing: 0 !important;
+}
+#ssfd-root .ssfd-credit {
+    text-align: left !important;
+    font-size: 10px !important;
+    white-space: nowrap !important;
+    color: var(--ssfd-muted) !important;
+    opacity: 1 !important;
+    letter-spacing: 0 !important;
+}
+#ssfd-root .ssfd-topbar > div {
+    flex: 0 0 auto !important;
+    gap: 1px !important;
+}
+#ssfd-root .ssfd-topbar button {
+    width: 29px !important;
+    height: 32px !important;
+    padding: 0 !important;
+    flex-shrink: 0 !important;
+}
+#ssfd-root .ssfd-update-settings {
+    margin-top: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+#ssfd-root .ssfd-update-settings .ssfd-auto-reload {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    gap: 7px !important;
+    margin: 0 !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    font-weight: 600 !important;
+}
+#ssfd-root .ssfd-update-settings .ssfd-auto-reload input {
+    margin: 0 !important;
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 14px !important;
+}
+#ssfd-root .ssfd-update-status {
+    margin: 0 0 0 21px !important;
+    font-size: 12px !important;
+    line-height: 1.5 !important;
+    font-weight: 400 !important;
+    color: var(--ssfd-muted) !important;
+    text-align: left !important;
+}
+@media (max-width: 350px) {
+    #ssfd-root .ssfd-brand-line { font-size: 10px !important; }
+    #ssfd-root .ssfd-topbar button { width: 26px !important; }
+}
